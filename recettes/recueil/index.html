@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recettes Cookeo vérifiées</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: chaleureux et pratique, comme un classeur de fiches familial
+   IDEA: le classeur de fiches qu'on garde à côté du Cookeo
+   PICTURE: la liste filtrable elle-même, des fiches qui s'ouvrent
+   COLOUR and TYPE: blanc, encre chaude, rouge tomate ; Figtree
+   LAYOUT: titre modeste, recherche et catégories collantes, fiches en une colonne */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141312);--ink:light-dark(#1d1b19,#f2efe9);--mute:light-dark(#5f5a55,#b9b2aa);--line:light-dark(#e7e2dc,#2c2926);--card:light-dark(#faf8f6,#1c1a18);--acc:light-dark(#b8341d,#ff7a5c);--chip:light-dark(#f3ece6,#26221f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0}
+a{color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:clamp(24px,4vw,48px) max(5vw,16px) 12px;max-width:1000px;margin:0 auto}
+h1{font-size:clamp(30px,5vw,44px);font-weight:800}
+.sub{color:var(--mute);margin:8px 0 0;max-width:60ch}
+.outils{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:12px max(5vw,16px)}
+.outils>div{max-width:1000px;margin:0 auto;display:grid;gap:10px}
+input[type=search]{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.cats button{flex:none;font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer}
+.cats button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.compte{color:var(--mute);font-size:14px}
+</style>
+<header>
+  <h1>Recettes Cookeo vérifiées</h1>
+  <p class="sub" id="sub">Chargement des recettes…</p>
+</header>
+<div class="outils"><div>
+  <input type="search" id="q" placeholder="Chercher une recette ou un ingrédient" aria-label="Chercher une recette ou un ingrédient">
+  <div class="cats" id="cats" role="group" aria-label="Catégories"></div>
+  <div class="compte" id="compte" aria-live="polite"></div>
+</div></div>
+<style>
+main{max-width:1000px;margin:0 auto;padding:16px max(5vw,16px) 40px}
+details.fiche{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:0 0 10px}
+summary{list-style:none;cursor:pointer;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;min-height:44px}
+summary::-webkit-details-marker{display:none}
+summary h2{font-size:18px;font-weight:600}
+.t{white-space:nowrap;font-weight:600;color:var(--acc);font-size:15px}
+.meta{grid-column:1/-1;color:var(--mute);font-size:14px}
+.corps{padding:0 16px 16px;border-top:1px solid var(--line)}
+.corps h3{font-size:15px;margin:16px 0 6px}
+.corps ul,.corps ol{margin:0;padding-inline-start:1.3em}
+.corps li{margin:4px 0}
+.quand{color:var(--mute);font-size:14px}
+.etat{display:inline-block;font-size:13px;padding:1px 8px;border-radius:999px;background:var(--chip);color:var(--ink)}
+.src{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.vide{color:var(--mute);padding:24px 0}
+footer{max-width:1000px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--mute);font-size:14px}
+footer p{max-width:70ch;margin:0}
+@media(max-width:600px){summary{grid-template-columns:minmax(0,1fr)}.t{white-space:normal}}
+</style>
+<main id="liste" aria-live="polite"></main>
+<footer><p>Chaque recette passe des contrôles automatiques : liquide minimum avant la pression, remplissage maximum, crème et lait ajoutés après la pression, assez d'eau pour le riz et les pâtes, sel indiqué. « À tester » veut dire qu'elle n'a pas encore été cuisinée ; elle deviendra « testée » après une première réussite.</p></footer>
+<script>
+{
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const $ = id => document.getElementById(id);
+  const ORDRE = ["Plats mijotés","Volailles","Pâtes et riz","Légumineuses et soupes","Poissons et légumes","Desserts"];
+  const suff = {fin:' (après la pression)', milieu:' (au deuxième temps)'};
+  let R = [], cat = "Toutes", q = "";
+  try { cat = localStorage.getItem('cookeo-cat') || "Toutes"; } catch (e) {}
+  const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const temps = r => {
+    const p = r.etapes.filter(e => /^sous pression/i.test(e.mode)).map(e => e.duree_min);
+    const v = r.etapes.filter(e => /^vapeur/i.test(e.mode)).map(e => e.duree_min);
+    const o = [];
+    if (p.length) o.push(p.join(' + ') + ' min');
+    if (v.length) o.push(v.join(' + ') + ' min vapeur');
+    return o.join(', ');
+  };
+  const fiche = r => {
+    const ing = r.ingredients.map(i => `<li>${esc(i.t)}${i.quand in suff ? `<span class="quand">${suff[i.quand]}</span>` : ''}</li>`).join('');
+    const et = r.etapes.map(e => `<li><b>${esc(e.mode)}${e.duree_min ? ', ' + esc(e.duree_min) + ' min' : ''}</b> : ${esc(e.texte)}</li>`).join('');
+    const mini = r.controles && r.controles.mini_garder_20cl ? '<li>Cookeo Mini : diviser les ingrédients par deux, mais garder au moins 20 cl de liquide.</li>' : '';
+    const vig = r.vigilance.map(v => `<li>${esc(v)}</li>`).join('') + mini;
+    const src = r.sources.map(s => `<a href="${esc(s.url)}" rel="noopener">${esc(s.nom)}</a>`).join(', ');
+    return `<details class="fiche"><summary><h2>${esc(r.nom)}</h2><span class="t">${esc(temps(r))}</span>`
+      + `<span class="meta">${esc(r.categorie)} · ${esc(r.portions)} personnes · préparation ${esc(r.preparation_min)} min · <span class="etat">à tester</span></span></summary>`
+      + `<div class="corps"><h3>Ingrédients</h3><ul>${ing}</ul><h3>Étapes</h3><ol>${et}</ol>`
+      + `<h3>Points de vigilance</h3><ul>${vig}</ul><p class="src">Sources : ${src}.</p></div></details>`;
+  };
+  const rendre = () => {
+    const nq = norm(q.trim());
+    const res = R.filter(r => (cat === "Toutes" || r.categorie === cat)
+      && (!nq || norm(r.nom + ' ' + r.ingredients.map(i => i.t).join(' ')).includes(nq)));
+    $('compte').textContent = res.length + (res.length > 1 ? ' recettes' : ' recette');
+    $('liste').innerHTML = res.length ? res.map(fiche).join('')
+      : '<p class="vide">Aucune recette ne correspond. Essayez un autre mot ou une autre catégorie.</p>';
+    for (const b of $('cats').children) b.setAttribute('aria-pressed', String(b.dataset.c === cat));
+  };
+  const boutons = () => {
+    const cs = ["Toutes", ...ORDRE.filter(c => R.some(r => r.categorie === c))];
+    if (!cs.includes(cat)) cat = "Toutes";
+    $('cats').innerHTML = cs.map(c => `<button type="button" data-c="${esc(c)}">${esc(c)}${c === "Toutes" ? ' · ' + R.length : ' · ' + R.filter(r => r.categorie === c).length}</button>`).join('');
+  };
+  $('cats').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    cat = b.dataset.c;
+    try { localStorage.setItem('cookeo-cat', cat); } catch (err) {}
+    rendre();
+  });
+  $('q').addEventListener('input', e => { q = e.target.value; rendre(); });
+  fetch('recettes.json')
+    .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+    .then(d => {
+      R = d.slice().sort((a, b) => ORDRE.indexOf(a.categorie) - ORDRE.indexOf(b.categorie));
+      $('sub').textContent = `${R.length} recettes écrites pour le Cookeo 6 L, chacune contrôlée et sourcée. Touchez une fiche pour l'ouvrir.`;
+      boutons();
+      rendre();
+    })
+    .catch(() => { $('sub').textContent = "Les recettes n'ont pas pu être chargées. Rechargez la page."; });
+}
+</script>
+</body>
+</html>

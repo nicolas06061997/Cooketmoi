@@ -1,0 +1,126 @@
+# Appli Cookeo : mémoire du projet
+
+Ce fichier est lu au début de chaque session Claude Code. Il résume tout ce qui a été décidé dans la conversation d'origine avec Claude (terminée le 5 décembre 2026). Le détail est dans `docs/` : lis-le quand une question le demande, pas à chaque fois.
+
+## Comment me parler
+
+- En français, en me tutoyant. Je suis belge.
+- J'écris souvent en dictée vocale : devine ce que je veux dire, sans relever les fautes.
+- Je ne suis pas développeur : explique simplement, réponses courtes, une question à la fois.
+- Fais toujours tes recherches avant de répondre (surtout sur un sujet technique ou pratique) au lieu de dire n'importe quoi, et donne tes sources.
+- Quand je pose une question, réponds-y : ne lance pas un gros chantier sans mon feu vert.
+
+## Le projet
+
+Une appli très professionnelle, indispensable pour toutes les familles du monde qui ont un Cookeo (Moulinex) ou son jumeau, le Tefal Cook4me. Point de départ : ma femme a reçu un Cookeo.
+
+Promesse : « Prenez une recette en photo, elle devient une recette pour votre multicuiseur, vérifiée, avec sa liste de courses. »
+
+- **Convertir** : photo, capture d'écran, lien ou texte collé → recette Cookeo (modes, temps, liquide, étapes) et liste de courses, avec vérifications automatiques.
+- **Organiser** : carnet familial (notes perso comme « +2 min », votes de chacun, badge « testée »), portions et courses recalculées par le programme.
+- **Réussir** : « Je lance quand ? » (heure de départ calculée depuis l'heure du repas, préchauffage et décompression compris, alarme), mode mains libres, dépannage.
+- **Recettes de départ** : une bibliothèque de recettes originales vérifiées, livrée avec l'appli (dossier `recettes/`).
+- **Tous les modèles** : Cookeo ou Cook4me, 6 L ou Mini 3 L, connecté ou non. L'appli ne dépend jamais d'une connexion à l'appareil.
+
+### Exigence n°1 : zéro erreur silencieuse
+
+Je veux « zéro erreur ». Aucune IA ne peut le garantir, donc la règle est : aucune erreur ne passe sans être montrée.
+
+- Chiffre illisible, unité ambiguë ou écart entre deux lectures : la recette est bloquée jusqu'à confirmation. On ne devine jamais.
+- Portions, courses, heures et contrôles sont calculés par le programme, jamais par l'IA.
+- Une recette reste « à tester » tant qu'une famille ne l'a pas réussie pour de vrai.
+- Les vérifications ne peuvent pas être désactivées.
+
+## Où on en est (5 décembre 2026)
+
+- L'appli elle-même n'est pas encore codée. Sont prêts : l'étude et le concept, la feuille de route et la bibliothèque de départ.
+- 82 recettes originales : série 1 (23, écrites à la main) et série 2 (59, produites par l'« usine à recettes »). Toutes passent le vérificateur, toutes « à tester ».
+- Dernière question restée en suspens : « Je lance la série 3 ? » (voir `docs/04-suite.md`).
+
+## Règles pour les recettes (non négociables)
+
+1. Ne jamais copier les recettes, textes ou photos d'autres sites, livres ou applis. En Europe, celui qui a constitué une base de données peut interdire qu'on en extraie ou réutilise une partie substantielle (directive 96/9/CE, loi belge du 31 août 1998), et les textes et photos sont protégés. On écrit nos propres versions à partir de temps recoupés. Ce n'est pas un avis juridique : à faire confirmer par un juriste.
+2. Au moins 2 sources fiables pour chaque temps de cuisson, sinon le plat n'entre pas. Déjà écartés faute de sources sûres : moules, chicons braisés, choux de Bruxelles, poires au vin, flan coco, clafoutis, chou-fleur en accompagnement (temps contradictoires), haricots verts, petits pois, betteraves.
+3. Lire les avis et les plaintes des utilisateurs, et corriger la recette en conséquence.
+4. Toute nouvelle recette a le statut « à tester ».
+5. Avant de livrer : `python3 verifier.py` doit afficher `TOUT EST CONFORME`, sans erreur ni alerte.
+
+### Faits Cookeo appliqués par le vérificateur (`recettes/moteur.py`)
+
+- Cuve de 6 L = 4 L utiles (notice). Mini 3 L = 2 L utiles.
+- Liquide avant pression ou vapeur : au moins 20 cl d'après le forum SAV de Darty (à confirmer dans les notices). On exige 25 cl : erreur sous 200 ml, alerte sous 250 ml. Mode Mini : moitié des quantités, jamais sous 20 cl de liquide.
+- Riz, pâtes et lentilles absorbent l'eau : liquide d'au moins 2 fois leur poids (erreur sous 1,5 fois).
+- Volume total au plus 4 L, alerte au-delà de 90 %.
+- Crème, vin et lait font déborder (notice) : crème, lait, lait de coco et jaunes d'œufs toujours après la pression. Le lait ne passe jamais sous pression (riz au lait réécrit pour ça).
+- Erreur 24 : plat qui accroche ou manque de liquide. Sauce liée en fin de cuisson.
+- Pâtes en une cuve : tomates posées sur le dessus, sans remuer. Lentilles salées à la fin. Petit salé dessalé d'abord.
+- Chaque étape sous pression ou vapeur a une durée. Le sel est indiqué, ou son absence est justifiée (`sel_justifie`).
+- Ouvrir seulement quand plus aucune vapeur ne sort de la valve. Moule de 18 cm maximum dans le panier vapeur. Intensité « douce » pour le poisson sur certains modèles.
+- Le préchauffage varie beaucoup (12 min pour une soupe chez une utilisatrice) : jamais de durée fixe.
+
+## Fichiers
+
+```
+CLAUDE.md                          ce fichier
+LISEZMOI.md                        comment ouvrir le projet dans Claude Code
+docs/01-historique-conversation.md toute la conversation d'origine, mes messages mot pour mot
+docs/02-dossier-appli.md           étude et concept : marché, concurrents, problèmes des utilisateurs,
+                                   fonctionnalités V1 à V3, fiabilité, pièges, prix, feuille de route
+docs/03-recueil-recettes.md        le recueil : méthode, erreurs signalées, 23 recettes détaillées,
+                                   série 2, référentiel des temps, sources
+docs/04-suite.md                   prochaines étapes détaillées
+docs/prompt-autre-ia.txt           prompt proposé par une autre IA (analysé dans l'historique, partie 7)
+recettes/moteur.py                 vérificateur, export markdown et JSON
+recettes/donnees.py                série 1 (23 recettes) et dictionnaire des sources S
+recettes/usine.py                  usine à recettes : référentiel REF des temps sourcés, constructeurs, sources S2
+recettes/serie2.py                 série 2 (59 recettes)
+recettes/verifier.py               lance les contrôles, écrit sortie_*.md et recettes_cookeo.json
+recettes/sorties_serie2.py         tableaux de la série 2 pour le recueil
+recettes/recettes_cookeo.json      les 82 recettes en données, prêtes pour l'appli
+recettes/recueil/                  page de consultation avec recherche (index.html + recettes.json)
+```
+
+Format d'une recette dans le JSON : `id`, `nom`, `categorie`, `serie`, `resume`, `portions`, `modele_reference`, `preparation_min`, `pression_min`, `vapeur_min`, `statut` (`a_tester`), `ingredients` (`qte`, `unite`, `nom`, `t`, `quand` = `debut`, `milieu` ou `fin`, `type`, `mousse`, `absorbe`), `etapes` (`mode`, `texte`, `duree_min`), `vigilance`, `controles`, `sources`.
+
+## Commandes
+
+Python 3 standard, rien à installer.
+
+```
+cd recettes
+python3 verifier.py                              # contrôle tout, régénère sortie_*.md et recettes_cookeo.json
+python3 sorties_serie2.py                        # régénère les tableaux de la série 2
+cp recettes_cookeo.json recueil/recettes.json    # met à jour la page
+```
+
+Pour voir la page : `cd recettes/recueil && python3 -m http.server`, puis ouvrir http://localhost:8000. Elle charge `recettes.json`, ce qui ne marche pas en ouvrant le fichier directement.
+
+## Ajouter une série de recettes
+
+1. Pour chaque plat : temps Cookeo dans au moins 2 sources fiables, et lecture des plaintes.
+2. Ajouter les nouvelles sources dans un dictionnaire (comme `S2` dans `usine.py`) et, si besoin, une ligne dans `REF`.
+3. Écrire `serie3.py` avec les constructeurs de `usine.py` (`mijote`, `onepot`, `risotto`, `soupe`, `libre`), puis l'importer dans `verifier.py`. Attention : `ajouter()` met `serie = 2` en dur, il faut la généraliser.
+4. Lancer `python3 verifier.py` jusqu'à `TOUT EST CONFORME`, puis copier le JSON dans `recueil/`.
+
+## Construire l'appli
+
+- Feuille de route : préparer (nom original, 50 vraies recettes de test dont 10 gâteaux, avis de 5 à 10 familles) → V1 privée (appli web installée sur le téléphone, testée en famille) → V2 publique (stores, abonnement) → V3 internationale. Rien ne sort en public avant 50 recettes réelles converties sans erreur cachée.
+- V1 : import universel avec vérifications, carnet familial, portions et courses, « Je lance quand ? », tous les modèles, plus contrôles renforcés, mode Mini sûr, recettes en deux temps, « rattraper le plat », rappels d'entretien après cuisson, hors connexion avec écran allumé. En premier : les contrôles renforcés et le mode Mini sûr. Liste complète V1 à V3 dans `docs/02-dossier-appli.md`.
+- Avant de coder : tester CookAdapt, le concurrent le plus proche, sur 5 vraies recettes. S'il rate les pièges du Cookeo (liquide, débordement, capacité), l'appli a sa raison d'être.
+- Ne pas refaire ce qui existe : catalogue, menus et courses de l'appli officielle My Moulinex ; calcul pour un seul ingrédient (le menu « Ingrédients » de certains Cookeo le fait déjà).
+- Contraintes techniques déjà repérées :
+  - Tailwind par CDN est fait pour développer, pas pour une vraie appli, et demande internet : incompatible avec le hors connexion.
+  - Appli installable (PWA) : au moins une page, un service worker dans son propre fichier, un manifeste et des icônes. Fonctionne sur GitHub Pages.
+  - Sur iPhone, une appli web installée coupe le son quand on la quitte ou que l'écran se verrouille : les minuteurs ne sonnent qu'écran allumé.
+  - Clé d'IA : jamais dans la page (elle serait volée), passer par un petit serveur. Une recette déjà convertie n'est jamais reconvertie (coût de l'IA).
+  - Codes d'erreur du Cookeo : uniquement d'après des sources officielles.
+- Pièges : pas de « Cookeo » dans le nom ni dans l'icône (règles App Store 4.1 et 2.3.7) ; pistes de noms à vérifier : Mijoto, Cocotte Pilote ; « compatible Cookeo et Cook4me, non affiliée à Moulinex » seulement dans la description. Consentement explicite avant d'envoyer une photo à une IA (règle 5.1.2(i)), photos supprimées après conversion, RGPD. Recettes importées réservées à l'usage privé de la famille.
+- Modèle économique : gratuit (carnet, minuteur, vérifications, 3 conversions par mois) et abonnement Famille à 2,99 € par mois ou 24,99 € par an.
+
+## Liens d'origine (privés : moi seul peux les ouvrir, sur claude.ai)
+
+Leur contenu est recopié dans `docs/`.
+
+- Recueil : https://claude.ai/artifact/VufkY2s4ZkhCjgwWHaqgKV
+- Dossier : https://claude.ai/artifact/NVWH8cGT7oXeEsa7C1T5uK
+- Page de recherche des recettes : https://claude.ai/artifact/EfGYrmzgG4YdfnjFvXmfmx

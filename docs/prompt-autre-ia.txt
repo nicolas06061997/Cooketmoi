@@ -1,0 +1,74 @@
+Agis comme un Architecte Logiciel Senior, Expert UX/UI Mobile et Chef Culinaire spécialisé dans les multicuiseurs sous pression (Moulinex Cookeo & Tefal Cook4Me).
+
+Je veux que tu développes une application web progressive (PWA) mobile-first, ultra-professionnelle, esthétique, fluide et 100 % fonctionnelle, destinée à toutes les familles du monde possédant un Cookeo / Cook4Me (tous modèles : Classic, Touch, Infinity, Mini 3L, avec ou sans accessoire Extra Crisp).
+
+### 1. ARCHITECTURE TECHNIQUE & CONTRAINTES STRICTES
+- **Format de livraison :** Génère une application complète, autonome et prête à l'emploi dans un seul fichier `index.html` (HTML5 + Tailwind CSS via CDN + JavaScript moderne pur, sans étape de build complexe, déployable directement sur GitHub Pages et installable sur mobile comme une vraie app).
+- **100 % Offline-First :** Toutes les données (recettes, plannings, liste de courses, profils famille, compteur d'entretien) doivent être sauvegardées localement via `localStorage` / `IndexedDB` pour fonctionner dans une cuisine sans réseau, avec un bouton d'export/import JSON pour sauvegarder ou transférer ses données.
+- **Zéro code incomplet :** Interdiction de mettre des `// TODO`, des fonctions vides ou des données factices tronquées. Tout bouton doit déclencher une vraie action fonctionnelle.
+- **Design System Premium :** Interface niveau application grand public haut de gamme (navigation par barre d'onglets en bas sur mobile, cartes épurées, mode sombre/clair, typographie ultra-lisible, icônes Lucide/SVG intégrées).
+- **Multi-modèles & International :** Sélecteur de modèle dans les paramètres (`Cookeo 6L Standard`, `Cookeo Mini 3L`, `Tefal Cook4Me 6L / 3L`) et option `Accessoire Extra Crisp` qui adapte automatiquement les calculs et étapes de la toute l'application.
+
+---
+
+### 2. LES 9 MODULES OBLIGATOIRES À INTÉGRER
+
+#### Module 1 : Catalogue Riche & Smart Scaling (Mise à l'échelle intelligente 3L / 6L)
+- Pré-intègre **18 recettes familiales complètes, réalistes et calibrées Cookeo** dès le premier lancement, réparties par catégories : *Express < 15 min*, *Enfants difficiles*, *Batch Cooking*, *Petit Budget (< 2 €/part)*, *Bébés & Diversification*, *Extra Crisp*.
+- **Algorithme de Smart Scaling (2 à 10 personnes) :**
+  - Les ingrédients solides (viandes, légumes, féculents) se multiplient proportionnellement au nombre de parts.
+  - Les liquides (eau, bouillon, crème) n'augmentent que de **+15 % par portion supplémentaire** (car sous pression il n'y a pas d'évaporation) et ne descendent **jamais sous 200 ml** (seuil anti-Erreur 24).
+  - Les épices fortes augmentent de **+30 %** par doublement de portions.
+- **Jauge virtuelle de remplissage de cuve :** Calcule le volume total des ingrédients en litres et affiche une barre de progression visuelle avec alerte rouge si le volume dépasse la capacité utile de l'appareil sélectionné (**2,0 L utiles** pour le Mini 3L / **4,0 L utiles** pour le 6L).
+
+#### Module 2 : Convertisseur Universel « Magie Cookeo »
+- Permet de coller n'importe quelle recette traditionnelle (texte copié depuis un site, un blog ou un livre).
+- **Double moteur :**
+  1. **Moteur algorithmique intégré (100 % gratuit et hors-ligne) :** Analyse le texte, extrait les ingrédients et temps traditionnels, et génère automatiquement la séquence Cookeo calibrée : *Étape 1 : Dorer (X min)* → *Étape 2 : Déglacer + liquide recalculé (divisé par 2, min 200 ml)* → *Étape 3 : Sous pression (temps cocotte divisé par 2,5 selon la densité des ingrédients)* → *Étape 4 : Finition / Maintien au chaud (ou Extra Crisp si activé)*.
+  2. **Option IA avancée (facultative) :** Champ dans les paramètres permettant à l'utilisateur de renseigner sa propre clé API (OpenAI / Anthropic / Gemini) s'il souhaite une conversion par IA générative encore plus poussée.
+
+#### Module 3 : Calculateur « Mode Manuel & Zéro Erreur 24 »
+- L'utilisateur sélectionne **1 à 4 ingrédients** dans une base intégrée riche (viandes, volailles, poissons, légumes, féculents, légumineuses), choisit la **découpe** (*Entier*, *Gros morceaux*, *Petits dés*) et le **nombre de personnes**.
+- L'application calcule instantanément :
+  - Le temps de cuisson sous pression synchronisé (ou en 2 temps si un ingrédient fragile doit être ajouté à la fin).
+  - Le volume exact d'eau ou de bouillon au millilitre près (garanti sans Erreur 24).
+  - L'emplacement exact (*Dans la cuve* vs *Panier vapeur*).
+
+#### Module 4 : Frigo Anti-Gaspi & Budget par Assiette
+- L'utilisateur coche les ingrédients qu'il a dans son frigo/placard.
+- L'application affiche les recettes faisables triées par pertinence (*« 100 % prêt »* ou *« Il manque 1 ingrédient »* en indiquant exactement lequel).
+- Chaque recette affiche son **coût estimé par personne** (en €) avec un filtre rapide *« Repas à moins de 2 € / personne »*.
+
+#### Module 5 : Cockpit de Cuisson « Mains Libres »
+- Mode plein écran optimisé pour la cuisine :
+  - Activation automatique de l'API **Screen Wake Lock** (empêche l'écran du téléphone de s'éteindre pendant qu'on cuisine).
+  - Police XXL lisible à 1,5 mètre.
+  - **Calculateur d'heure réelle à table :** Affiche *Préparation + Préchauffage estimé (6 min) + Cuisson sous pression + Décompression (2 min) = À table à [Heure exacte calculée en temps réel]*.
+  - Minuteurs intégrés cliquables pour chaque étape (avec signal sonore via Web Audio API).
+  - Bouton *« J'ai terminé cette cuisson »* qui met à jour le compteur d'entretien et enregistre la réussite de la recette.
+
+#### Module 6 : Planning Familial Multi-Profils & Liste de Courses par Rayon
+- **Profils du foyer :** Gestion des membres de la famille (ex. Adultes, Enfants avec exclusions d'ingrédients comme *champignons, oignons, épicé*, Bébé, Sans porc, Végétarien).
+- **Générateur de semaine en 1 clic :** Génère 5 dîners équilibrés en favorisant la réutilisation des ingrédients frais d'un jour sur l'autre pour éviter le gaspillage.
+- **Liste de courses intelligente :** Additionne automatiquement les quantités identiques (ex. *300 g + 200 g = 500 g*), trie les articles **par rayon de supermarché** (*Primeur, Boucherie/Poissonnerie, Crèmerie, Épicerie, Surgelés*), permet de cocher en magasin et inclut un bouton **« Partager sur WhatsApp / SMS »** qui copie un texte proprement formaté.
+
+#### Module 7 : Mode « Batch Cooking 1h15 Chrono »
+- Permet de sélectionner 3 à 5 recettes à préparer d'un coup le dimanche.
+- **Tri intelligent sans lavage intermédiaire :** Ordonne automatiquement les recettes de la plus neutre/claire à la plus épicée/colorée (ex. *Légumes vapeur → Riz/Féculents → Volaille douce → Plats en sauce tomate/curry*) pour enchaîner les cuissons sans laver la cuve entre chaque plat.
+- Génère les consignes de conservation (Frigo J+3 vs Congélateur) et les temps de réchauffage au Cookeo.
+
+#### Module 8 : « Docteur Cookeo » (SOS Pannes & Carnet d'Entretien)
+- **Diagnostic interactif par symptôme ou code erreur :**
+  - *Erreur 24 / « Pas assez d'eau »* → Procédure de sauvetage pas-à-pas en urgence.
+  - *Couvercle bloqué* → Étapes sécurisées de déblocage.
+  - *Erreurs électroniques (27, 40, 41)* → Signification, procédure de reset et pièce à vérifier.
+  - *Fuite de vapeur par le couvercle* → Diagnostic joint / bille de décompression.
+- **Carnet d'entretien automatique :** Compteur de cuissons depuis le dernier nettoyage avec alertes visuelles toutes les 15 cuissons pour nettoyer la bille de décompression, le joint silicone et vider le récupérateur de condensation arrière.
+
+#### Module 9 : Création & Partage de Recettes
+- Formulaire complet permettant à l'utilisateur d'ajouter ses propres recettes familiales (ingrédients, quantités, temps Dorer, temps Sous Pression, liquide, coût estimé) et de les exporter/partager en 1 clic.
+
+---
+
+### 3. ORDRE D'EXÉCUTION
+Commence immédiatement par générer le code complet et fonctionnel de cette application dans un seul fichier `index.html` prêt à être copié et enregistré. Assure-toi que le design soit irréprochable, que toutes les interactions JavaScript soient fluides et sans bug, et que la navigation mobile soit intuitive.
