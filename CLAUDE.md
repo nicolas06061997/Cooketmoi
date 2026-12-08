@@ -63,6 +63,16 @@ Je veux « zéro erreur ». Aucune IA ne peut le garantir, donc la règle est : 
 - Ouvrir seulement quand plus aucune vapeur ne sort de la valve. Moule de 18 cm maximum dans le panier vapeur. Intensité « douce » pour le poisson sur certains modèles.
 - Le préchauffage varie beaucoup (12 min pour une soupe chez une utilisatrice) : jamais de durée fixe.
 
+### Notice officielle du Cookeo Infinity (lue le 8 décembre 2026)
+
+Notice 1520018651 (séries EPC26/EPC27, liée à la page du CE9828F0 sur moulinex.be) et consignes de sécurité 1520018235, sur dam.groupeseb.com (autorisé dans l'environnement « Cooketmoi ») :
+- Capacité 6,5 L, **capacité utile 4,3 L**. Pression basse 40 kPa (109 °C), haute 80 kPa (116 °C).
+- **Minimum 25 cl de liquide pour toute cuisson sous pression.**
+- Ne jamais dépasser le repère MAX. Crème, vin et lait peuvent déborder : respecter la quantité de la recette.
+- **Pas plus de la moitié de la cuve pour les aliments qui gonflent (riz, légumineuses, légumes déshydratés).** Pas encore contrôlé par `moteur.py`. « Moitié de la cuve » est ambigu (de 6,5 L ou de 4,3 L) : en attendant, prendre la moitié de la capacité utile.
+- Pâtes : respecter scrupuleusement les quantités (risque d'émulsion et de brûlure).
+- Aliments épais (pois chiches, rhubarbe, compotes) : secouer doucement l'appareil avant d'ouvrir.
+
 ## Fichiers
 
 ```
