@@ -118,6 +118,14 @@ Pour voir la page : `cd recettes/recueil && python3 -m http.server`, puis ouvrir
 3. Écrire `serie3.py` avec les constructeurs de `usine.py` (`mijote`, `onepot`, `risotto`, `soupe`, `libre`), puis l'importer dans `verifier.py`. Attention : `ajouter()` met `serie = 2` en dur, il faut la généraliser.
 4. Lancer `python3 verifier.py` jusqu'à `TOUT EST CONFORME`, puis copier le JSON dans `recueil/`.
 
+## L'appli (dossier `app/`, V1 commencée le 8 décembre 2026)
+
+Appli web installable et hors connexion, sans dépendance ni étape de construction : `index.html`, `app.css`, `app.js` (écrans), `controles.js` (modèles, portions, contrôles : port de `moteur.py`), `sw.js` (hors connexion, changer `VERSION` à chaque mise à jour), `manifest.webmanifest`, icônes.
+- Après toute modification des recettes : `cp recettes/recettes_cookeo.json app/recettes.json`, puis `cd app && node test_controles.js` doit afficher `TOUT EST CONFORME`.
+- Pour l'essayer : `cd app && python3 -m http.server`, puis http://localhost:8000.
+- Écrans : choix du modèle au premier lancement, accueil (recherche, catégories), fiche recette (portions, modèle, contrôles, recette bloquée avec « passer à N personnes »), mode cuisine (étape par étape, minuteur, écran allumé).
+- Quantités recalculées par le programme dans le texte des ingrédients (durées et tailles intactes). Jamais moins de 25 cl de liquide : l'eau manquante est ajoutée et affichée.
+
 ## Construire l'appli
 
 - Feuille de route : préparer (nom original, 50 vraies recettes de test dont 10 gâteaux, avis de 5 à 10 familles) → V1 privée (appli web installée sur le téléphone, testée en famille) → V2 publique (stores, abonnement) → V3 internationale. Rien ne sort en public avant 50 recettes réelles converties sans erreur cachée.
