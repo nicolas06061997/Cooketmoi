@@ -21,6 +21,7 @@ Promesse : « Prenez une recette en photo, elle devient une recette pour votre m
 - **Réussir** : « Je lance quand ? » (heure de départ calculée depuis l'heure du repas, préchauffage et décompression compris, alarme), mode mains libres, dépannage.
 - **Recettes de départ** : une bibliothèque de recettes originales vérifiées, livrée avec l'appli (dossier `recettes/`).
 - **Tous les modèles** : Cookeo ou Cook4me, 6 L ou Mini 3 L, connecté ou non. L'appli ne dépend jamais d'une connexion à l'appareil.
+  - Au premier lancement, l'appli demande « Quel Cookeo as-tu ? » (liste de tous les modèles, groupés par cuve) et adapte quantités et contrôles. 6 L (Cookeo, Cookeo+, Wi-Fi, Touch, Touch Pro, Cook4me) : 4 L utiles. 3 L (Cookeo+ Mini, Touch Mini) : 2 L utiles, pas d'Extra Crisp. Infinity : cuve 6,5 L, 4,3 L utiles selon certains sites, non confirmé : on garde 4 L tant que la notice n'est pas vérifiée.
 
 ### Exigence n°1 : zéro erreur silencieuse
 
