@@ -22,7 +22,7 @@ Promesse : « Prenez une recette en photo, elle devient une recette pour votre m
 - **Recettes de départ** : une bibliothèque de recettes originales vérifiées, livrée avec l'appli (dossier `recettes/`).
 - **Tous les modèles** : Cookeo ou Cook4me, 6 L ou Mini 3 L, connecté ou non. L'appli ne dépend jamais d'une connexion à l'appareil.
   - Au premier lancement, l'appli demande « Quel Cookeo as-tu ? » (liste de tous les modèles, groupés par cuve) et adapte quantités et contrôles. 6 L (Cookeo, Cookeo+, Wi-Fi, Touch, Touch Pro, Cook4me) : 4 L utiles. 3 L (Cookeo+ Mini, Touch Mini) : 2 L utiles, pas d'Extra Crisp. Infinity : cuve 6,5 L, 4,3 L utiles selon les fiches Boulanger et Cdiscount (pas la notice) : on garde 4 L tant que la notice n'est pas vérifiée.
-- Ma femme a un **Cookeo Infinity** : c'est l'appareil des premiers essais. Référence exacte (CE97…/CE98…) et notice encore à récupérer.
+- Ma femme a un **Cookeo Infinity** : c'est l'appareil des premiers essais. Référence : **CE9828F0** (noir, 20 modes, avec pale de mélange, connecté). Le guide de démarrage officiel demanderait 25 cl de liquide minimum (d'après un résumé de recherche, pas lu directement) ; capacité utile et repère MAX à lire dans la notice papier.
 
 ### Exigence n°1 : zéro erreur silencieuse
 
