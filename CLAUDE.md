@@ -33,6 +33,9 @@ Je veux « zéro erreur ». Aucune IA ne peut le garantir, donc la règle est : 
 
 ## Où on en est (5 décembre 2026)
 
+- Nom de travail choisi le 8 décembre 2026 : **Cooketmoi** (provisoire, pour la V1 privée). Trop proche de « Cookeo » pour un usage public : vérifier TMview et l'OBPI et le faire valider par un juriste avant toute sortie publique.
+- CookAdapt : je ne veux pas l'installer ni la tester. Ne plus le proposer ; la qualité sera vérifiée par notre banc d'essai de 50 recettes.
+
 - L'appli elle-même n'est pas encore codée. Sont prêts : l'étude et le concept, la feuille de route et la bibliothèque de départ.
 - 82 recettes originales : série 1 (23, écrites à la main) et série 2 (59, produites par l'« usine à recettes »). Toutes passent le vérificateur, toutes « à tester ».
 - Dernière question restée en suspens : « Je lance la série 3 ? » (voir `docs/04-suite.md`).
