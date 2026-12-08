@@ -56,6 +56,7 @@ Je veux « zéro erreur ». Aucune IA ne peut le garantir, donc la règle est : 
 - Liquide avant pression ou vapeur : au moins 20 cl d'après le forum SAV de Darty (à confirmer dans les notices). On exige 25 cl : erreur sous 200 ml, alerte sous 250 ml. Mode Mini : moitié des quantités, jamais sous 20 cl de liquide.
 - Riz, pâtes et lentilles absorbent l'eau : liquide d'au moins 2 fois leur poids (erreur sous 1,5 fois).
 - Volume total au plus 4 L, alerte au-delà de 90 %.
+- Riz, légumineuses, graines (mot-clé ou champ `gonfle`) présents sous pression : volume au plus 2 L (moitié de la cuve), alerte au-delà de 90 %.
 - Crème, vin et lait font déborder (notice) : crème, lait, lait de coco et jaunes d'œufs toujours après la pression. Le lait ne passe jamais sous pression (riz au lait réécrit pour ça).
 - Erreur 24 : plat qui accroche ou manque de liquide. Sauce liée en fin de cuisson.
 - Pâtes en une cuve : tomates posées sur le dessus, sans remuer. Lentilles salées à la fin. Petit salé dessalé d'abord.
@@ -69,7 +70,7 @@ Notice 1520018651 (séries EPC26/EPC27, liée à la page du CE9828F0 sur mouline
 - Capacité 6,5 L, **capacité utile 4,3 L**. Pression basse 40 kPa (109 °C), haute 80 kPa (116 °C).
 - **Minimum 25 cl de liquide pour toute cuisson sous pression.**
 - Ne jamais dépasser le repère MAX. Crème, vin et lait peuvent déborder : respecter la quantité de la recette.
-- **Pas plus de la moitié de la cuve pour les aliments qui gonflent (riz, légumineuses, légumes déshydratés).** Pas encore contrôlé par `moteur.py`. « Moitié de la cuve » est ambigu (de 6,5 L ou de 4,3 L) : en attendant, prendre la moitié de la capacité utile.
+- **Pas plus de la moitié de la cuve pour les aliments qui gonflent (riz, légumineuses, légumes déshydratés).** Même règle pour le Cookeo+ (consignes 1520015963, FAQ moulinex.be : « la moitié de sa capacité maximale »). Contrôlé par `moteur.py` depuis le 8 décembre 2026, au plus strict : moitié de la capacité utile (2 L sur un 6 L), pâtes non comprises (règle à part dans la notice). Petit salé aux lentilles et riz blanc réduits pour passer.
 - Pâtes : respecter scrupuleusement les quantités (risque d'émulsion et de brûlure).
 - Aliments épais (pois chiches, rhubarbe, compotes) : secouer doucement l'appareil avant d'ouvrir.
 
@@ -95,7 +96,7 @@ recettes/recettes_cookeo.json      les 82 recettes en données, prêtes pour l'a
 recettes/recueil/                  page de consultation avec recherche (index.html + recettes.json)
 ```
 
-Format d'une recette dans le JSON : `id`, `nom`, `categorie`, `serie`, `resume`, `portions`, `modele_reference`, `preparation_min`, `pression_min`, `vapeur_min`, `statut` (`a_tester`), `ingredients` (`qte`, `unite`, `nom`, `t`, `quand` = `debut`, `milieu` ou `fin`, `type`, `mousse`, `absorbe`), `etapes` (`mode`, `texte`, `duree_min`), `vigilance`, `controles`, `sources`.
+Format d'une recette dans le JSON : `id`, `nom`, `categorie`, `serie`, `resume`, `portions`, `modele_reference`, `preparation_min`, `pression_min`, `vapeur_min`, `statut` (`a_tester`), `ingredients` (`qte`, `unite`, `nom`, `t`, `g`, `ml`, `quand` = `debut`, `milieu` ou `fin`, `type`, `mousse`, `absorbe`, `gonfle`), `etapes` (`mode`, `texte`, `duree_min`), `vigilance`, `controles`, `sources`.
 
 ## Commandes
 

@@ -455,7 +455,7 @@ RECETTES.append({
     "portions": 4, "prepa_min": 5,
     "ingredients": [
         I("300 g de riz long (basmati ou thaï), rincé", 300, "g", "riz long", g=300, absorbe=True),
-        I("1,5 L d'eau", 150, "cl", "eau", ml=1500, type="liquide"),
+        I("1,2 L d'eau", 120, "cl", "eau", ml=1200, type="liquide"),
         I("1 c. à café de sel", 1, "c. à café", "sel", type="assaisonnement"),
     ],
     "etapes": [
@@ -586,20 +586,20 @@ RECETTES.append({
     "portions": 4, "prepa_min": 20,
     "sel_justifie": "pas de sel au départ : le petit salé et la saucisse salent déjà le plat ; goûter à la fin",
     "ingredients": [
-        I("800 g de petit salé (palette ou poitrine demi-sel), en 4 morceaux", 800, "g", "petit salé", g=800),
-        I("1 oignon piqué de 2 clous de girofle", 1, "pièce", "oignon", g=150),
+        I("500 g de petit salé (palette ou poitrine demi-sel), en 4 morceaux", 500, "g", "petit salé", g=500),
+        I("1 petit oignon (100 g) piqué de 2 clous de girofle", 1, "pièce", "oignon", g=100),
         I("1 gousse d'ail et 1 bouquet garni", 1, "pièce", "ail et bouquet garni", type="epice"),
-        I("1 L d'eau froide", 100, "cl", "eau", ml=1000, type="liquide"),
-        I("300 g de lentilles vertes (du Puy de préférence), rincées", 300, "g", "lentilles vertes", g=300,
+        I("55 cl d'eau froide", 55, "cl", "eau", ml=550, type="liquide"),
+        I("250 g de lentilles vertes (du Puy de préférence), rincées", 250, "g", "lentilles vertes", g=250,
           quand="milieu"),
-        I("2 carottes (250 g), en rondelles épaisses", 2, "pièce", "carotte", g=250, quand="milieu"),
-        I("1 saucisse de Morteau ou 4 saucisses fumées (350 g)", 1, "pièce", "saucisse fumée", g=350, quand="milieu"),
+        I("1 grosse carotte (150 g), en rondelles épaisses", 1, "pièce", "carotte", g=150, quand="milieu"),
+        I("2 saucisses fumées (200 g), coupées en tronçons", 2, "pièce", "saucisse fumée", g=200, quand="milieu"),
         I("du poivre, et de la moutarde pour servir", 1, "pièce", "poivre et moutarde", type="epice", quand="fin"),
     ],
     "etapes": [
         E("Dorer", "Dessaler : mettre le petit salé dans la cuve, le couvrir d'eau froide et chauffer jusqu'à "
                    "frémissement, puis 5 min. Jeter l'eau.", 10),
-        E("Avant de fermer", "Remettre la viande avec l'oignon, l'ail, le bouquet garni et le litre d'eau froide."),
+        E("Avant de fermer", "Remettre la viande avec l'oignon, l'ail, le bouquet garni et les 55 cl d'eau froide."),
         E("Sous pression", "Fermer et lancer la cuisson de la viande.", 20),
         E("Avant de refermer", "Ouvrir quand la pression est retombée. Ajouter les lentilles, les carottes et la "
                                "saucisse, sans eau ni sel supplémentaires. Mélanger."),
@@ -615,6 +615,8 @@ RECETTES.append({
         "La cuisson varie selon les lentilles et l'eau du robinet ; en eau calcaire, une petite pincée de "
         "bicarbonate les aide à cuire.",
         "Une utilisatrice a trouvé ce plat trop liquide au Cookeo : on ne rajoute donc pas d'eau avec les lentilles.",
+        "Les lentilles gonflent : la notice Moulinex interdit de remplir la cuve au-delà de la moitié pour les "
+        "légumineuses. Les quantités sont calculées pour rester sous cette limite : ne pas les augmenter.",
     ],
     "sources": [S["croq_petitsale"], S["croq_petitsale_avis"], S["darty_lentilles"], S["dubocalalassiette_lentilles"]],
 })

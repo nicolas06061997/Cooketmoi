@@ -358,7 +358,7 @@ Quatre recettes où le riz et les pâtes boivent le liquide : on garde au moins 
 **Ingrédients**
 
 - 300 g de riz long (basmati ou thaï), rincé
-- 1,5 L d'eau
+- 1,2 L d'eau
 - 1 c. à café de sel
 
 **Étapes**
@@ -480,19 +480,19 @@ Deux plats complets et deux soupes : beaucoup de liquide ici, donc on surveille 
 
 **Ingrédients**
 
-- 800 g de petit salé (palette ou poitrine demi-sel), en 4 morceaux
-- 1 oignon piqué de 2 clous de girofle
+- 500 g de petit salé (palette ou poitrine demi-sel), en 4 morceaux
+- 1 petit oignon (100 g) piqué de 2 clous de girofle
 - 1 gousse d'ail et 1 bouquet garni
-- 1 L d'eau froide
-- 300 g de lentilles vertes (du Puy de préférence), rincées (au deuxième temps)
-- 2 carottes (250 g), en rondelles épaisses (au deuxième temps)
-- 1 saucisse de Morteau ou 4 saucisses fumées (350 g) (au deuxième temps)
+- 55 cl d'eau froide
+- 250 g de lentilles vertes (du Puy de préférence), rincées (au deuxième temps)
+- 1 grosse carotte (150 g), en rondelles épaisses (au deuxième temps)
+- 2 saucisses fumées (200 g), coupées en tronçons (au deuxième temps)
 - du poivre, et de la moutarde pour servir (après la pression)
 
 **Étapes**
 
 1. **Dorer, 10 min** : Dessaler : mettre le petit salé dans la cuve, le couvrir d'eau froide et chauffer jusqu'à frémissement, puis 5 min. Jeter l'eau.
-2. **Avant de fermer** : Remettre la viande avec l'oignon, l'ail, le bouquet garni et le litre d'eau froide.
+2. **Avant de fermer** : Remettre la viande avec l'oignon, l'ail, le bouquet garni et les 55 cl d'eau froide.
 3. **Sous pression, 20 min** : Fermer et lancer la cuisson de la viande.
 4. **Avant de refermer** : Ouvrir quand la pression est retombée. Ajouter les lentilles, les carottes et la saucisse, sans eau ni sel supplémentaires. Mélanger.
 5. **Sous pression, 15 min** : Refermer et cuire les lentilles.
@@ -504,6 +504,7 @@ Deux plats complets et deux soupes : beaucoup de liquide ici, donc on surveille 
 - Ne pas saler les lentilles avant la cuisson : le sel durcit leur peau.
 - La cuisson varie selon les lentilles et l'eau du robinet ; en eau calcaire, une petite pincée de bicarbonate les aide à cuire.
 - Une utilisatrice a trouvé ce plat trop liquide au Cookeo : on ne rajoute donc pas d'eau avec les lentilles.
+- Les lentilles gonflent : la notice Moulinex interdit de remplir la cuve au-delà de la moitié pour les légumineuses. Les quantités sont calculées pour rester sous cette limite : ne pas les augmenter.
 
 Recoupée avec : [Croq'Kilos, petit salé aux lentilles et avis](https://www.croq-kilos.com/nos-recettes/petit-sale-aux-lentilles), [Croq'Kilos, autres avis sur le petit salé](https://www.croq-kilos.com/nos-recettes/petit-sale-aux-lentilles?page=3), [forum Darty (Companion), lentilles encore dures](https://sav.darty.com/forum/MOULINEX/CUISINE-COMPANION/LENTILLES/1111555/310189), [Du bocal à l'assiette, cuisson des lentilles vertes](https://dubocalalassiette.fr/blog/cuisson-lentilles-vertes-cocotte-minute-seb/).
 

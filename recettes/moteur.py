@@ -16,6 +16,7 @@ Une recette peut porter "sel_justifie" (texte) quand l'absence de sel est voulue
 """
 
 import json
+import re
 
 CAPACITE_UTILE_6L = 4.0      # litres utiles d'un Cookeo 6 L (notice)
 SEUIL_ALERTE = 0.90          # alerte au-delà de 90 % de la capacité utile
@@ -24,6 +25,23 @@ LIQUIDE_MARGE_ML = 250       # marge retenue pour nos recettes
 LIQUIDE_MIN_MINI_ML = 200    # minimum conservé pour le Mini quand on divise par deux
 RATIO_AMIDON_ERREUR = 1.5    # règle interne : ml de liquide par g de riz ou de pâtes
 RATIO_AMIDON_ALERTE = 2.0
+
+# Aliments qui gonflent : la notice du Cookeo Infinity (consignes 1520018235), celles du Cookeo+
+# (1520015963) et la FAQ Moulinex du Cookeo+ 6 L interdisent de remplir la cuve au-delà de la moitié
+# pour « le riz, les graines, les lentilles, les pois », « les légumineuses ou les légumes déshydratés ».
+# « Moitié de la cuve » est pris au plus strict : la moitié de la capacité utile.
+# Les pâtes ne sont pas citées : la notice leur réserve une règle à part (respecter les quantités).
+GONFLE_MAX = 0.5 * CAPACITE_UTILE_6L  # 2 L sur un 6 L ; même rapport sur le Mini (1 L sur 2 L)
+MOTS_GONFLE = re.compile(r"\briz\b|lentille|pois chiche|pois cass|haricots? (blancs?|rouges?|secs?|noirs?)|"
+                         r"flageolet|f[èe]ves? s[èe]ches?|quinoa|boulgour|semoule|orge|[ée]peautre|sarrasin|"
+                         r"l[ée]gumes? d[ée]shydrat", re.I)
+
+
+def gonfle(ingredient):
+    """Vrai pour un aliment qui gonfle à la cuisson (riz, légumineuses, graines, légumes déshydratés)."""
+    if "gonfle" in ingredient:
+        return bool(ingredient["gonfle"])
+    return ingredient["type"] == "solide" and bool(MOTS_GONFLE.search(ingredient["nom"] + " " + ingredient["t"]))
 
 
 def est_mode(etape, prefixe):
@@ -78,6 +96,15 @@ def controler(recette):
             if ratio < RATIO_AMIDON_ERREUR:
                 erreurs.append(message)
             elif ratio < RATIO_AMIDON_ALERTE:
+                alertes.append(message)
+        # Règle de la notice : moitié de la cuve au plus pendant la pression s'il y a des aliments qui gonflent.
+        if any(gonfle(i) and i["quand"] in ("debut", "milieu") for i in ing):
+            v_pression = volume_litres(ing, ("debut", "milieu"))
+            message = (f"aliments qui gonflent : {v_pression:.2f} L sous pression pour {GONFLE_MAX:.1f} L "
+                       f"(moitié de la cuve)")
+            if v_pression > GONFLE_MAX:
+                erreurs.append(message)
+            elif v_pression > SEUIL_ALERTE * GONFLE_MAX:
                 alertes.append(message)
 
     v_debut = volume_litres(ing, ("debut",))
@@ -181,13 +208,16 @@ def export_json(recettes, chemin):
             "pression_min": temps_pression(r),
             "vapeur_min": temps_vapeur(r),
             "statut": "a_tester",
-            "ingredients": [{k: i.get(k) for k in ("qte", "unite", "nom", "t", "quand", "type", "mousse", "absorbe")}
+            "ingredients": [dict({k: i.get(k) for k in ("qte", "unite", "nom", "t", "g", "ml", "quand", "type",
+                                                        "mousse", "absorbe")}, gonfle=gonfle(i))
                             for i in r["ingredients"]],
             "etapes": r["etapes"],
             "vigilance": r["vigilance"],
             "controles": {
                 "liquide_avant_pression_ml": liquide_debut_ml(r["ingredients"]),
                 "volume_estime_l": v_total,
+                "volume_sous_pression_l": round(volume_litres(r["ingredients"], ("debut", "milieu")), 2),
+                "aliments_qui_gonflent": any(gonfle(i) for i in r["ingredients"]),
                 "alertes": alertes,
                 "mini_garder_20cl": "mini_liquide" in notes,
                 "sans_sel_justifie": r.get("sel_justifie"),
