@@ -312,6 +312,22 @@
         : "Les noms des modes peuvent varier un peu selon ton modèle ; sur les Cookeo à écran, ils se trouvent dans la cuisson manuelle. Choisis le Cookeo Infinity dans les réglages pour voir les intensités et la pale."));
   }
 
+  // Découpe détaillée de chaque ingrédient (decoupe.js), pour toutes les recettes.
+  function listeDecoupe(r) {
+    var d = window.Decoupe ? Decoupe.preparer(r.ingredients) : [];
+    if (!d.length) return null;
+    return h("ol", { class: "decoupe" }, d.map(function (x) {
+      return h("li", null, h("b", null, x.nom), h("ul", null, x.faire.map(function (f) { return h("li", null, f); })));
+    }));
+  }
+  function blocDecoupe(r) {
+    var l = listeDecoupe(r);
+    if (!l) return null;
+    return h("section", { class: "carte" }, h("h2", null, "🔪 Préparer les ingrédients"),
+      h("p", { class: "note", style: "margin:0 0 8px" }, "Tout couper avant d'allumer l'appareil : le rissolage va vite. Les tailles écrites dans la recette sont celles qui vont avec le temps de cuisson."),
+      l);
+  }
+
   function ecranRecette(id) {
     var r = trouver(id);
     if (!r) return ecranIntrouvable();
@@ -383,8 +399,9 @@
           !c.ok && !maxOk ? h("div", { class: "point erreur" }, h("i", { "aria-hidden": "true" }, "!"), h("span", null, "Cette recette ne convient pas à ta cuve.")) : null),
         h("button", { type: "button", class: "btn clair", onclick: function () { ajouterAuxCourses(r, p); router(); } }, "🛒 Ajouter aux courses (" + p + " pers.)"),
         f !== 1 ? h("p", { class: "note", style: "margin:0" },
-          "Quantités recalculées pour " + p + (p > 1 ? " personnes" : " personne") + " (recette de base : " + r.portions + "). Les temps de cuisson ne changent pas ; dans les étapes, les quantités citées sont celles de la recette de base.") : null,
+          "Quantités recalculées pour " + p + (p > 1 ? " personnes" : " personne") + " (recette de base : " + r.portions + "). Boîtes, œufs, cuisses et légumes restent entiers (on en prend un de plus s'il en manque). Les temps de cuisson ne changent pas ; dans les étapes, les quantités citées sont celles de la recette de base.") : null,
         h("section", { class: "carte" }, h("h2", null, "Ingrédients"), h("ul", { class: "ing" }, ingredients)),
+        blocDecoupe(r),
         h("section", { class: "carte" }, h("h2", null, "Étapes"),
           h("ol", { class: "etapes" }, r.etapes.map(function (e) {
             var mo = MODES[e.mode.toLowerCase()];
@@ -458,6 +475,8 @@
           MODES[e.mode.toLowerCase()] ? MODES[e.mode.toLowerCase()].ou : SANS_MODE[e.mode.toLowerCase()]) : null,
         n === 0 && r.vigilance && r.vigilance.length ? h("div", { class: "vigilance sombre" }, h("h2", null, "⚠ À surveiller"),
           h("ul", null, r.vigilance.map(function (v) { return h("li", null, v); }))) : null,
+        n === 0 && listeDecoupe(r) ? h("details", { class: "carte sombre-det decoupe-cuisine", open: true },
+          h("summary", null, "🔪 D'abord, préparer les ingrédients"), listeDecoupe(r)) : null,
         h("p", { class: "etape-texte", style: "margin:0" }, e.texte),
         m.id === "infinity" ? h("div", { class: "carte sombre-det" }, n === 0 ? h("ul", { class: "liste-prep" }, preparerInfinity(r).map(function (x) { return h("li", null, x); })) : null,
           detailsReglage(reglageInfinity(e, r).lignes)) : null,
@@ -1127,7 +1146,7 @@
   // ---------- Mises à jour (même fonctionnement que les autres applis) ----------
 
   // Version de l'appli : à changer à chaque mise à jour, avec la même valeur dans version.json.
-  var APPV = "2026-12-09.5";
+  var APPV = "2026-12-09.6";
   var SWR = null;
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js?v=" + APPV).then(function (r) { SWR = r; }).catch(function () { /* hors ligne indisponible */ });

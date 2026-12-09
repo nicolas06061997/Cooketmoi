@@ -28,5 +28,12 @@ for (const [i, f, attendu] of intel) {
   if (obtenu !== attendu) { echecs++; console.log("ÉCHEC quantité :", obtenu, "au lieu de", attendu); }
 }
 if (C.ajuster({ t: "2 boîtes de tomates (400 g)", estime: "2 × 400 g = 800 g" }, 1.5).estime !== "3 × 400 g = 1200 g") { echecs++; console.log("ÉCHEC estimation par boîte"); }
+// Découpe détaillée : chaque oignon, carotte, ail ou viande des recettes a une consigne de découpe.
+const D = require("./decoupe.js");
+for (const r of R) for (const x of D.preparer(r.ingredients)) {
+  if (/^(Oignon|Carotte|Ail|Viande|Poivron|Poireau|Courgette|Pommes de terre)$/.test(x.nom) && x.faire.length < 2) { echecs++; console.log("ÉCHEC découpe :", r.id, x.nom); }
+}
+const d1 = D.preparer([{ t: "1 oignon" }, { t: "800 g de bœuf" }, { t: "1 cube de bouillon de bœuf" }]);
+if (d1.length !== 2 || !/taille conseillée/.test(d1[0].faire[1]) || !/4 cm/.test(d1[1].faire[1])) { echecs++; console.log("ÉCHEC découpe par défaut", JSON.stringify(d1)); }
 console.log(echecs ? echecs + " échec(s)" : "TOUT EST CONFORME");
 process.exit(echecs ? 1 : 0);

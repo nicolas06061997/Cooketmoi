@@ -130,6 +130,8 @@ Appli web installable et hors connexion, sans dépendance ni étape de construct
 - Carnet (localStorage `cooketmoi.carnet`) : recettes converties, favoris, notes, membres et votes 👍/👎, badge « testée » seulement si réussie, « On mange quoi ce soir ? » (plats aimés, aucun 👎). Courses (`courses.js`) : quantités additionnées par le programme, rangées par rayon, eau non comptée, cocher, partager.
 - Tests : `cd app && node test_controles.js && node test_convertir.js` doivent afficher deux fois `TOUT EST CONFORME`.
 - Quantités recalculées par le programme dans le texte des ingrédients (durées et tailles intactes). Jamais moins de 25 cl de liquide : l'eau manquante est ajoutée et affichée.
+- Quantités intelligentes (`Controles.ajuster`, demande du 9 décembre 2026) : boîtes, pots, cuisses, pavés restent entiers, une unité de plus dès qu'il manque un quart (1 boîte pour 4 → 2 pour 5) ; légumes et œufs au plus proche ; herbes et pincées vers le bas ; verres et briques par demi ; pâtes et riz vers le bas. Contrôles et courses utilisent le même facteur que l'écran.
+- « Préparer les ingrédients » (`decoupe.js`, demande du 9 décembre 2026, toutes les recettes) : pour chaque ingrédient, nettoyage puis découpe et taille. La taille écrite dans la recette est reprise ; sinon taille courante marquée « taille conseillée ». Affiché dans la fiche avant les étapes et au début du mode cuisine.
 
 ## Construire l'appli
 
