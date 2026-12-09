@@ -193,40 +193,123 @@
     "finir": "Couvercle ouvert, une fois la vapeur partie"
   };
 
-  function deroule(r) {
+  // Réglages précis pour le Cookeo Infinity, d'après sa notice officielle (1520018651, pages 11 à 15) :
+  // PRESSION (pale activable, intensité Basse ou Haute), VAPEUR (panier vapeur, sans pale, Douce ou Boost),
+  // RISSOLAGE (couvercle relevé, pale activable, Faible, Moyen ou Fort), MAINTIEN AU CHAUD.
+  // Tous ces modes demandent le couvercle pression (pas le couvercle airfryer).
+  var VIANDES = /b(œ|oe)uf|porc|agneau|veau|poulet|dinde|lapin|cuisses?|joue|paleron|[ée]chine|saucisses?|boulets?|viande|canard/i;
+  var POISSONS = /saumon|cabillaud|poisson|crevettes?|colin|lieu|merlu|truite/i;
+
+  function reglageInfinity(e, r) {
+    var cle = e.mode.toLowerCase(), t = e.texte, tl = t.toLowerCase();
+    var poisson = POISSONS.test(r.nom), dessert = r.categorie === "Desserts";
+    var panier = r.etapes.some(function (x) { return /panier vapeur/i.test(x.texte); });
+    var risotto = /risotto/i.test(r.nom);
+    var x = { lignes: [] };
+    function L(etiquette, texte) { x.lignes.push([etiquette, texte]); }
+    if (cle === "dorer") {
+      var saisir = /dorer|saisir/.test(tl) && VIANDES.test(t);
+      var intens = POISSONS.test(t) ? ["Faible", "pour les ingrédients fragiles"] : saisir ? ["Fort", "pour saisir et dorer rapidement la viande"] : ["Moyen", "pour dorer sans risque de brûler"];
+      L("Menu", "Mode manuel → RISSOLAGE");
+      L("Intensité", intens[0] + " : " + intens[1] + " (notice)");
+      L("Couvercle", "couvercle pression monté, ouvert et relevé");
+      if (panier) L("Pale", "pas utilisée dans cette recette (on se sert du panier vapeur)");
+      else if (/en deux fois|sans tasser/.test(tl)) L("Pale", "facultative. Pour de gros morceaux dorés en deux fournées, tu peux la laisser à l'arrêt et les retourner à la spatule");
+      else L("Pale", "tu peux l'activer : elle remue à ta place pendant le rissolage (pale activable en RISSOLAGE d'après la notice)");
+    } else if (cle === "sous pression") {
+      L("Menu", "Mode manuel → PRESSION");
+      var noms = r.ingredients.filter(function (i) { return i.quand !== "fin"; }).map(function (i) { return i.nom; }).join(" ");
+      if (poisson) L("Intensité", "Basse : la notice la conseille pour le poisson (et les légumes)");
+      else if (VIANDES.test(noms) || /lentille|pois chiche|haricots? (rouge|blanc|sec)|flageolet/i.test(noms)) L("Intensité", "Haute : la notice la conseille pour la viande et les légumineuses");
+      else if (dessert || /riz|pâtes|pates|spaghetti|penne|semoule/i.test(noms)) L("Intensité", "la notice ne précise pas pour " + (dessert ? "les desserts" : "les pâtes et le riz") + " : choisis le réglage que propose l'écran, Cooketmoi ne devine pas");
+      else L("Intensité", "la notice prévoit Basse et Haute pour les légumes : choisis le réglage que propose l'écran, Cooketmoi ne devine pas");
+      if (risotto) L("Bon à savoir", "ton Infinity a aussi un mode RISOTTO (avec la pale). Cette recette est écrite et vérifiée pour le mode PRESSION : garde PRESSION");
+      L("Durée", e.duree_min + " min, à régler sur l'écran ; le décompte démarre quand la pression est atteinte");
+      L("Couvercle", "couvercle pression fermé et verrouillé, au moins 25 cl de liquide dans la cuve (notice)");
+      if (panier) L("Pale", "pas utilisée : le panier vapeur (ou le moule posé dedans) est dans la cuve. Dévisse-la si elle gêne le panier (cuve en place, sens inverse des aiguilles d'une montre)");
+      else if (/sans mélanger|sans remuer|par-dessus/.test(r.etapes.map(function (y) { return y.texte; }).join(" ").toLowerCase()) && !risotto)
+        L("Pale", "à l'arrêt pendant la pression : ce qui est posé sur le dessus (tomates) doit y rester, sinon ça accroche au fond (erreur 24)");
+      else if (risotto) L("Pale", "active-la : la notice la présente comme idéale pour les cuissons avec remuage, comme le risotto");
+      else L("Pale", "pas nécessaire : sous pression, le plat cuit sans qu'on remue. Tu peux la laisser vissée, à l'arrêt");
+      L("Fin", "le Cookeo sonne, puis la pression retombe : n'ouvre que quand plus aucune vapeur ne sort de la valve");
+    } else if (cle === "vapeur") {
+      L("Menu", "Mode manuel → VAPEUR");
+      L("Intensité", poisson ? "Douce : la notice la conseille pour les poissons et les fruits de mer" : "Boost : la notice la conseille pour la viande et les légumes");
+      L("Durée", e.duree_min + " min, à régler sur l'écran ; le décompte démarre quand la pression est atteinte");
+      L("Couvercle", "panier vapeur dans la cuve, couvercle pression fermé et verrouillé");
+      L("Pale", "non : la notice ne prévoit pas de remuage en VAPEUR. Dévisse-la si elle gêne le panier");
+    } else if (cle === "finir") {
+      if (/maintien au chaud/.test(tl)) { L("Mode", "Après cuisson → MAINTIEN AU CHAUD" + (/jamais en mode dorer/.test(tl) ? " (surtout pas RISSOLAGE)" : "")); }
+      if (/mode dorer/.test(tl)) { L("Si besoin", "Mode manuel → RISSOLAGE, intensité Moyen, couvercle relevé. La pale peut remuer pendant que la sauce réduit"); }
+      L("Couvercle", "ouvert, une fois que plus aucune vapeur ne sort");
+    } else if (cle === "avant de fermer" || cle === "avant de refermer") {
+      L("Mode", "aucun : appareil en pause pendant que tu remplis la cuve, couvercle relevé");
+      if (/gratter/.test(tl)) L("Geste", "gratte bien le fond avec une spatule en bois ou en silicone : un fond qui accroche déclenche l'erreur 24");
+    } else if (cle === "préparer") {
+      L("Mode", "aucun : à faire hors de l'appareil");
+    }
+    return x;
+  }
+
+  function preparerInfinity(r) {
+    var panier = r.etapes.some(function (x) { return /panier vapeur/i.test(x.texte); });
+    var pale = !panier && r.etapes.some(function (e) { return /^(dorer)$/i.test(e.mode) || /risotto/i.test(r.nom); });
+    return [
+      "Mets la cuve dans le Cookeo.",
+      panier ? "Pale : pas utile pour cette recette (panier vapeur). Si elle est vissée et gêne le panier, dévisse-la, cuve en place, dans le sens inverse des aiguilles d'une montre."
+             : pale ? "Pale : visse-la au centre de la cuve dans le sens des aiguilles d'une montre (notice) si tu veux qu'elle remue à ta place."
+             : "Pale : pas nécessaire pour cette recette.",
+      "Monte le couvercle pression (pas le couvercle airfryer) : il est obligatoire pour les modes de cette recette (notice).",
+      "Les temps viennent de recettes pour Cookeo 6 L. L'Infinity a deux pressions (basse 40 kPa, haute 80 kPa) : l'intensité conseillée est indiquée à chaque étape."
+    ];
+  }
+
+  function deroule(r, m) {
+    var infinity = m && m.id === "infinity";
     var lignes = [];
+    if (infinity) lignes.push({ classe: "info", nom: "Préparer ton Infinity", ou: "", liste: preparerInfinity(r), etape: null });
     if (r.etapes.some(function (e) { return /^(sous pression|vapeur)/i.test(e.mode); }))
       lignes.push({ classe: "info", nom: "Montée en pression", ou: "Après la fermeture, le Cookeo chauffe d'abord : quelques minutes, plus longtemps quand la cuve est bien remplie (on ne peut pas donner une durée fixe)", etape: null, avant: true });
     r.etapes.forEach(function (e, k) {
-      var cle = e.mode.toLowerCase(), m = MODES[cle];
-      if (m) {
-        lignes.push({ classe: m.classe, nom: m.nom, duree: e.duree_min, ou: m.ou, etape: k + 1 });
+      var cle = e.mode.toLowerCase(), mo = MODES[cle];
+      var det = infinity ? reglageInfinity(e, r).lignes : null;
+      if (mo) {
+        lignes.push({ classe: mo.classe, nom: infinity ? { dorer: "Rissolage (Dorer)", "sous pression": "Pression", vapeur: "Vapeur" }[cle] : mo.nom, duree: e.duree_min, ou: infinity ? "" : mo.ou, etape: k + 1, details: det });
         if (cle !== "dorer") lignes.push({ classe: "info", nom: "Décompression", ou: "Ne pas ouvrir : attendre que plus aucune vapeur ne sorte de la valve", etape: k + 1 });
       } else {
         var t = e.texte.toLowerCase(), extra = [];
         if (/maintien au chaud/.test(t)) extra.push("Maintien au chaud");
         if (/mode dorer/.test(t)) extra.push(/\bsi\b[^.]*mode dorer/.test(t) ? "Dorer, seulement si besoin" : "Dorer");
-        lignes.push({ classe: "aucun", nom: e.mode, duree: 0, ou: SANS_MODE[cle] || "", etape: k + 1, extra: extra });
+        lignes.push({ classe: "aucun", nom: e.mode, duree: 0, ou: infinity ? "" : SANS_MODE[cle] || "", etape: k + 1, extra: infinity ? [] : extra, details: det });
       }
     });
-    // La montée en pression se place juste avant la première cuisson sous pression ou vapeur.
-    var pre = lignes[0] && lignes[0].avant ? lignes.shift() : null;
+    var pre = null;
+    for (var j = 0; j < lignes.length; j++) if (lignes[j].avant) { pre = lignes.splice(j, 1)[0]; break; }
     if (pre) for (var i = 0; i < lignes.length; i++) if (lignes[i].classe === "pression" || lignes[i].classe === "vapeur") { lignes.splice(i, 0, pre); break; }
     return lignes;
   }
 
-  function blocModes(r) {
+  function detailsReglage(lignes) {
+    return h("dl", { class: "reglage-det" }, lignes.map(function (l) { return [h("dt", null, l[0]), h("dd", null, l[1])]; }));
+  }
+
+  function blocModes(r, m) {
+    var infinity = m && m.id === "infinity";
     return h("section", { class: "carte", "aria-label": "Les modes, dans l'ordre" },
-      h("h2", null, "Les modes, dans l'ordre"),
-      h("ol", { class: "deroule" }, deroule(r).map(function (l) {
+      h("h2", null, "Les modes, dans l'ordre" + (infinity ? " sur ton Infinity" : "")),
+      h("ol", { class: "deroule" }, deroule(r, m).map(function (l) {
         return h("li", { class: l.classe },
           h("div", { class: "haut" },
             h("span", { class: "puce-mode " + l.classe }, l.nom + (l.duree ? " · " + l.duree + " min" : "")),
             l.etape ? h("span", { class: "etape-ref" }, "étape " + l.etape) : null),
           l.ou ? h("div", { class: "ou" }, l.ou) : null,
+          l.liste ? h("ul", { class: "ou liste-prep" }, l.liste.map(function (x) { return h("li", null, x); })) : null,
+          l.details && l.details.length ? detailsReglage(l.details) : null,
           l.extra && l.extra.length ? h("div", { class: "ou" }, "Mode à utiliser : " + l.extra.join(", ")) : null);
       })),
-      h("p", { class: "note", style: "margin:8px 0 0" }, "Les noms des modes peuvent varier un peu selon ton modèle ; sur les Cookeo à écran, ils se trouvent dans la cuisson manuelle."));
+      h("p", { class: "note", style: "margin:8px 0 0" }, infinity
+        ? "Noms des modes, intensités et pale : notice officielle du Cookeo Infinity (Moulinex, notice 1520018651). Si l'écran de ton appareil propose autre chose, suis l'écran."
+        : "Les noms des modes peuvent varier un peu selon ton modèle ; sur les Cookeo à écran, ils se trouvent dans la cuisson manuelle. Choisis le Cookeo Infinity dans les réglages pour voir les intensités et la pale."));
   }
 
   function ecranRecette(id) {
@@ -276,7 +359,7 @@
           h("h2", null, "⚠ Attention, avant de commencer"),
           h("ul", null, vigilance.map(function (v) { return h("li", null, v); }))),
         fi.note ? h("div", { class: "carte notre-note" }, h("b", null, "📝 Notre note : "), fi.note) : null,
-        blocModes(r),
+        blocModes(r, m),
         h("div", { class: "reglages" },
           h("div", { class: "carte" },
             h("div", { class: "etiquette", id: "lbl-pers" }, "Personnes"),
@@ -370,11 +453,13 @@
         h("h1", { style: "font-size:20px" }, r.nom + " · " + p + (p > 1 ? " pers." : " pers."))),
       h("div", { class: "corps" },
         h("div", null, h("span", { class: "etape-mode" }, e.mode + (e.duree_min ? " · " + e.duree_min + " min" : ""))),
-        (MODES[e.mode.toLowerCase()] || SANS_MODE[e.mode.toLowerCase()]) ? h("p", { class: "note", style: "margin:-8px 0 0;color:var(--argent)" },
+        m.id !== "infinity" && (MODES[e.mode.toLowerCase()] || SANS_MODE[e.mode.toLowerCase()]) ? h("p", { class: "note", style: "margin:-8px 0 0;color:var(--argent)" },
           MODES[e.mode.toLowerCase()] ? MODES[e.mode.toLowerCase()].ou : SANS_MODE[e.mode.toLowerCase()]) : null,
         n === 0 && r.vigilance && r.vigilance.length ? h("div", { class: "vigilance sombre" }, h("h2", null, "⚠ À surveiller"),
           h("ul", null, r.vigilance.map(function (v) { return h("li", null, v); }))) : null,
         h("p", { class: "etape-texte", style: "margin:0" }, e.texte),
+        m.id === "infinity" ? h("div", { class: "carte sombre-det" }, n === 0 ? h("ul", { class: "liste-prep" }, preparerInfinity(r).map(function (x) { return h("li", null, x); })) : null,
+          detailsReglage(reglageInfinity(e, r).lignes)) : null,
         sousPression ? h("p", { class: "note", style: "margin:0;color:var(--argent)" }, "Ouvre seulement quand plus aucune vapeur ne sort de la valve.") : null,
         bloc),
       h("div", { class: "pied", style: "background:linear-gradient(transparent,var(--nuit) 30%)" },
@@ -1029,7 +1114,7 @@
   // ---------- Mises à jour (même fonctionnement que les autres applis) ----------
 
   // Version de l'appli : à changer à chaque mise à jour, avec la même valeur dans version.json.
-  var APPV = "2026-12-09.2";
+  var APPV = "2026-12-09.3";
   var SWR = null;
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js?v=" + APPV).then(function (r) { SWR = r; }).catch(function () { /* hors ligne indisponible */ });
