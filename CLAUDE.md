@@ -21,8 +21,8 @@ Promesse : « Prenez une recette en photo, elle devient une recette pour votre m
 - **Réussir** : « Je lance quand ? » (heure de départ calculée depuis l'heure du repas, préchauffage et décompression compris, alarme), mode mains libres, dépannage.
 - **Recettes de départ** : une bibliothèque de recettes originales vérifiées, livrée avec l'appli (dossier `recettes/`).
 - **Tous les modèles** : Cookeo ou Cook4me, 6 L ou Mini 3 L, connecté ou non. L'appli ne dépend jamais d'une connexion à l'appareil.
-  - Au premier lancement, l'appli demande « Quel Cookeo as-tu ? » (liste de tous les modèles, groupés par cuve) et adapte quantités et contrôles. 6 L (Cookeo, Cookeo+, Wi-Fi, Touch, Touch Pro, Cook4me) : 4 L utiles. 3 L (Cookeo+ Mini, Touch Mini) : 2 L utiles, pas d'Extra Crisp. Infinity : cuve 6,5 L, 4,3 L utiles selon les fiches Boulanger et Cdiscount (pas la notice) : on garde 4 L tant que la notice n'est pas vérifiée.
-- Ma femme a un **Cookeo Infinity** : c'est l'appareil des premiers essais. Référence : **CE9828F0** (noir, 20 modes, avec pale de mélange, connecté). Le guide de démarrage officiel demanderait 25 cl de liquide minimum (d'après un résumé de recherche, pas lu directement) ; capacité utile et repère MAX à lire dans la notice papier.
+  - Au premier lancement, l'appli demande « Quel Cookeo as-tu ? » (liste de tous les modèles, groupés par cuve) et adapte quantités et contrôles. 6 L (Cookeo, Cookeo+, Wi-Fi, Touch, Touch Pro, Cook4me) : 4 L utiles. 3 L (Cookeo+ Mini, Touch Mini) : 2 L utiles, pas d'Extra Crisp. Infinity : cuve 6,5 L, 4,3 L utiles (notice officielle lue le 8 décembre 2026).
+- Ma femme a un **Cookeo Infinity** : c'est l'appareil des premiers essais. Référence : **CE9828F0** (noir, 20 modes, avec pale de mélange, connecté). Notice lue : 25 cl de liquide minimum, 4,3 L utiles (voir plus bas).
 
 ### Exigence n°1 : zéro erreur silencieuse
 
@@ -38,7 +38,7 @@ Je veux « zéro erreur ». Aucune IA ne peut le garantir, donc la règle est : 
 - Nom de travail choisi le 8 décembre 2026 : **Cooketmoi** (provisoire, pour la V1 privée). Trop proche de « Cookeo » pour un usage public : vérifier TMview et l'OBPI et le faire valider par un juriste avant toute sortie publique.
 - CookAdapt : je ne veux pas l'installer ni la tester. Ne plus le proposer ; la qualité sera vérifiée par notre banc d'essai de 50 recettes.
 
-- L'appli elle-même n'est pas encore codée. Sont prêts : l'étude et le concept, la feuille de route et la bibliothèque de départ.
+- L'appli V1 existe (dossier `app/`, en ligne sur https://nicolas06061997.github.io/Cooketmoi/app/).
 - 82 recettes originales : série 1 (23, écrites à la main) et série 2 (59, produites par l'« usine à recettes »). Toutes passent le vérificateur, toutes « à tester ».
 - Dernière question restée en suspens : « Je lance la série 3 ? » (voir `docs/04-suite.md`).
 
@@ -123,7 +123,11 @@ Pour voir la page : `cd recettes/recueil && python3 -m http.server`, puis ouvrir
 Appli web installable et hors connexion, sans dépendance ni étape de construction : `index.html`, `app.css`, `app.js` (écrans), `controles.js` (modèles, portions, contrôles : port de `moteur.py`), `sw.js` (hors connexion, changer `VERSION` à chaque mise à jour), `manifest.webmanifest`, icônes.
 - Après toute modification des recettes : `cp recettes/recettes_cookeo.json app/recettes.json`, puis `cd app && node test_controles.js` doit afficher `TOUT EST CONFORME`.
 - Pour l'essayer : `cd app && python3 -m http.server`, puis http://localhost:8000.
-- Écrans : choix du modèle au premier lancement, accueil (recherche, catégories), fiche recette (portions, modèle, contrôles, recette bloquée avec « passer à N personnes »), mode cuisine (étape par étape, minuteur, écran allumé).
+- Écrans : choix du modèle au premier lancement, accueil (recherche, catégories), fiche recette, mode cuisine (étape par étape, minuteur, écran allumé), « réussie ? » après la cuisson, carnet, convertir, courses, réglages (sauvegarde du carnet). Barre du bas : Recettes, Carnet, Convertir, Courses.
+- Fiche recette (demande du 9 décembre 2026, pour toutes les recettes) : points de vigilance tout en haut, puis « Les modes, dans l'ordre » (calculé depuis les étapes : mode, durée, couvercle ouvert ou fermé, montée en pression, décompression, étape concernée), puis portions, contrôles, ingrédients, étapes.
+- Convertisseur (`convertir.js`, sans IA, tout sur le téléphone) : photo ou capture lue sur le téléphone par Tesseract (`app/ocr/`, chargé à la première photo, licence Apache 2.0), deux lectures (image d'origine et noir et blanc) comparées : un écart bloque la ligne ; ou texte collé. Chaque ligne d'ingrédient est lue ; tout nombre non expliqué, unité vague (verre, bol, boîte sans poids), quantité absente ou chiffre douteux bloque. Le type de plat donne le temps, pris uniquement dans `references.js` (généré par `cd recettes && python3 exporter_references.py` depuis `REF`), au moins 2 sources : mijotés (bœuf, porc, agneau, veau, lapin, poulet, dinde), pâtes, risotto, soupes. Autres plats (gâteaux, poissons, légumes seuls) refusés. Liquide recalculé pour pâtes (2,15 × poids) et risotto (3 ×), 25 cl minimum, crème, lait et fromage après la pression ; chaque changement est listé. Case « J'ai comparé chaque ligne » obligatoire. Une recette déjà convertie n'est jamais reconvertie (même texte → même id).
+- Carnet (localStorage `cooketmoi.carnet`) : recettes converties, favoris, notes, membres et votes 👍/👎, badge « testée » seulement si réussie, « On mange quoi ce soir ? » (plats aimés, aucun 👎). Courses (`courses.js`) : quantités additionnées par le programme, rangées par rayon, eau non comptée, cocher, partager.
+- Tests : `cd app && node test_controles.js && node test_convertir.js` doivent afficher deux fois `TOUT EST CONFORME`.
 - Quantités recalculées par le programme dans le texte des ingrédients (durées et tailles intactes). Jamais moins de 25 cl de liquide : l'eau manquante est ajoutée et affichée.
 
 ## Construire l'appli

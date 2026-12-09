@@ -2,7 +2,7 @@
 // Même fonctionnement que les autres applis (Céline, Payement…) : la version vient de app.js (APPV).
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const CACHE = 'cooketmoi-' + VERSION;
-const FILES = ['./', './index.html', './app.css', './app.js', './controles.js', './recettes.json',
+const FILES = ['./', './index.html', './app.css', './app.js', './controles.js', './references.js', './convertir.js', './courses.js', './recettes.json',
   './manifest.webmanifest', './icone.svg', './icone-192.png', './icone-512.png'];
 
 self.addEventListener('install', e => {

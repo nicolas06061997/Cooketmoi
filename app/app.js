@@ -121,7 +121,7 @@
   function ecranAccueil() {
     var m = modeleChoisi();
     var categories = ["Toutes"];
-    RECETTES.forEach(function (r) { if (categories.indexOf(r.categorie) < 0) categories.push(r.categorie); });
+    toutes().forEach(function (r) { if (categories.indexOf(r.categorie) < 0) categories.push(r.categorie); });
 
     var liste = h("div", { class: "liste" });
     var champ = h("input", {
@@ -141,7 +141,7 @@
 
     function remplir() {
       var q = sansAccents(etat.recherche.trim());
-      var trouvees = RECETTES.filter(function (r) {
+      var trouvees = toutes().filter(function (r) {
         if (etat.categorie !== "Toutes" && r.categorie !== etat.categorie) return false;
         if (!q) return true;
         var texte = sansAccents(r.nom + " " + r.categorie + " " + r.ingredients.map(function (i) { return i.nom; }).join(" "));
@@ -150,23 +150,17 @@
       var enfants = [h("div", { class: "compte" }, trouvees.length + (trouvees.length > 1 ? " recettes" : " recette"))];
       if (!trouvees.length) enfants.push(h("div", { class: "vide" }, "Aucune recette ne correspond. Essaie un autre mot."));
       trouvees.forEach(function (r) {
-        var p = C.portionsParDefaut(r, m);
-        var c = C.controler(r, m, p);
-        var cuisson = r.pression_min || r.vapeur_min;
-        enfants.push(h("a", { class: "fiche", href: "#/recette/" + encodeURIComponent(r.id) },
-          h("div", { class: "minicadran", "aria-hidden": "true" },
-            cuisson ? [h("b", null, String(cuisson)), h("small", null, "min")] : h("small", null, "sans pression")),
-          h("div", { class: "txt" },
-            h("div", { class: "nom" }, r.nom),
-            h("div", { class: "info" }, r.categorie + " · " + p + " pers." + (cuisson ? " · " + cuisson + " min " + (r.pression_min ? "sous pression" : "vapeur") : ""))),
-          c.ok ? h("span", { class: "badge" }, "À tester") : h("span", { class: "badge", style: "color:var(--kotexte);background:var(--kofond)" }, "Trop grande")));
+        var c = C.controler(r, m, C.portionsParDefaut(r, m));
+        var f = ficheRecette(r, m);
+        if (!c.ok) f.replaceChild(h("span", { class: "badge", style: "color:var(--kotexte);background:var(--kofond)" }, "Trop grande"), f.lastChild);
+        enfants.push(f);
       });
       liste.replaceChildren.apply(liste, enfants);
     }
 
     dessinerPuces();
     remplir();
-    afficher(h("div", { class: "ecran" },
+    afficher(h("div", { class: "ecran avecnav" },
       h("div", { class: "tete" },
         h("div", { class: "ligne" }, marque(),
           h("div", { style: "display:flex;gap:8px" },
@@ -174,7 +168,7 @@
             h("a", { class: "rond", href: "#/reglages", "aria-label": "Réglages" }, icone("reglages")))),
         h("div", { class: "cadran", "aria-hidden": "true" }, h("div", null, h("b", null, String(RECETTES.length)), h("small", null, "recettes", h("br"), "vérifiées"))),
         h("label", { class: "recherche" }, icone("loupe"), champ)),
-      bandeauInstallation(), puces, liste));
+      bandeauInstallation(), puces, liste, nav("#/")));
   }
 
   // ---------- Écran : recette ----------
@@ -186,6 +180,55 @@
 
   var QUAND = { debut: "", milieu: "Au deuxième temps", fin: "Après la cuisson sous pression" };
 
+  // Les modes du Cookeo, dans l'ordre, avec le moment précis : calculé depuis les étapes, pour toutes les recettes.
+  var MODES = {
+    "dorer": { classe: "dorer", nom: "Dorer", ou: "Couvercle ouvert" },
+    "sous pression": { classe: "pression", nom: "Sous pression", ou: "Couvercle fermé et verrouillé. Le temps démarre quand la pression est atteinte" },
+    "vapeur": { classe: "vapeur", nom: "Vapeur", ou: "Panier vapeur dans la cuve, couvercle fermé et verrouillé. Le temps démarre quand la pression est atteinte" }
+  };
+  var SANS_MODE = {
+    "préparer": "Hors de l'appareil",
+    "avant de fermer": "Pas de cuisson : on remplit la cuve, couvercle ouvert",
+    "avant de refermer": "Une fois la vapeur partie : on ouvre, on ajoute, on referme",
+    "finir": "Couvercle ouvert, une fois la vapeur partie"
+  };
+
+  function deroule(r) {
+    var lignes = [];
+    if (r.etapes.some(function (e) { return /^(sous pression|vapeur)/i.test(e.mode); }))
+      lignes.push({ classe: "info", nom: "Montée en pression", ou: "Après la fermeture, le Cookeo chauffe d'abord : quelques minutes, plus longtemps quand la cuve est bien remplie (on ne peut pas donner une durée fixe)", etape: null, avant: true });
+    r.etapes.forEach(function (e, k) {
+      var cle = e.mode.toLowerCase(), m = MODES[cle];
+      if (m) {
+        lignes.push({ classe: m.classe, nom: m.nom, duree: e.duree_min, ou: m.ou, etape: k + 1 });
+        if (cle !== "dorer") lignes.push({ classe: "info", nom: "Décompression", ou: "Ne pas ouvrir : attendre que plus aucune vapeur ne sorte de la valve", etape: k + 1 });
+      } else {
+        var t = e.texte.toLowerCase(), extra = [];
+        if (/maintien au chaud/.test(t)) extra.push("Maintien au chaud");
+        if (/mode dorer/.test(t)) extra.push(/\bsi\b[^.]*mode dorer/.test(t) ? "Dorer, seulement si besoin" : "Dorer");
+        lignes.push({ classe: "aucun", nom: e.mode, duree: 0, ou: SANS_MODE[cle] || "", etape: k + 1, extra: extra });
+      }
+    });
+    // La montée en pression se place juste avant la première cuisson sous pression ou vapeur.
+    var pre = lignes[0] && lignes[0].avant ? lignes.shift() : null;
+    if (pre) for (var i = 0; i < lignes.length; i++) if (lignes[i].classe === "pression" || lignes[i].classe === "vapeur") { lignes.splice(i, 0, pre); break; }
+    return lignes;
+  }
+
+  function blocModes(r) {
+    return h("section", { class: "carte", "aria-label": "Les modes, dans l'ordre" },
+      h("h2", null, "Les modes, dans l'ordre"),
+      h("ol", { class: "deroule" }, deroule(r).map(function (l) {
+        return h("li", { class: l.classe },
+          h("div", { class: "haut" },
+            h("span", { class: "puce-mode " + l.classe }, l.nom + (l.duree ? " · " + l.duree + " min" : "")),
+            l.etape ? h("span", { class: "etape-ref" }, "étape " + l.etape) : null),
+          l.ou ? h("div", { class: "ou" }, l.ou) : null,
+          l.extra && l.extra.length ? h("div", { class: "ou" }, "Mode à utiliser : " + l.extra.join(", ")) : null);
+      })),
+      h("p", { class: "note", style: "margin:8px 0 0" }, "Les noms des modes peuvent varier un peu selon ton modèle ; sur les Cookeo à écran, ils se trouvent dans la cuisson manuelle."));
+  }
+
   function ecranRecette(id) {
     var r = trouver(id);
     if (!r) return ecranIntrouvable();
@@ -193,6 +236,7 @@
     var p = etat.portions[r.id] || C.portionsParDefaut(r, m);
     var f = p / r.portions;
     var c = C.controler(r, m, p);
+    var fi = ficheSi(r.id);
 
     function changer(n) { etat.portions[r.id] = Math.min(12, Math.max(1, n)); ecranRecette(id); }
 
@@ -205,26 +249,34 @@
 
     var ingredients = [];
     r.ingredients.forEach(function (i) {
-      ingredients.push(h("li", null,
+      ingredients.push(h("li", { class: i.calcule ? "ajout" : null },
         QUAND[i.quand] ? h("span", { class: "quand" }, QUAND[i.quand]) : null,
-        C.recalculerTexte(i.t, f)));
+        C.recalculerTexte(i.t, f),
+        i.estime ? h("span", { class: "quand" }, i.estime.replace(/\d+/, function (n) { return String(Math.round(n * f)); })) : null));
     });
     if (c.eauAjoutee) {
       ingredients.push(h("li", { class: "ajout" }, "+ " + c.eauAjoutee / 10 + " cl d'eau, à verser avant de fermer : jamais moins de 25 cl de liquide sous pression"));
     }
+    var vigilance = (r.vigilance || []).slice();
+    vigilance.push("Ouvrir seulement quand plus aucune vapeur ne sort de la valve.");
 
     var tp = r.pression_min, tv = r.vapeur_min;
     var ecran = h("div", { class: "ecran" },
       h("div", { class: "tete" },
         h("div", { class: "ligne" },
-          h("a", { class: "rond", href: "#/", "aria-label": "Retour aux recettes" }, icone("retour")),
-          h("span", { class: "badge" }, "À tester")),
+          h("a", { class: "rond", href: r.perso ? "#/carnet" : "#/", "aria-label": "Retour" }, icone("retour")),
+          fi.testee ? h("span", { class: "badge vert" }, "Testée chez nous ✓") : h("span", { class: "badge" }, "À tester")),
         h("h1", null, r.nom),
         h("div", { class: "temps" },
           h("div", null, h("small", null, "Préparation"), h("b", null, r.preparation_min + " min")),
           tp ? h("div", { class: "fort" }, h("small", null, "Sous pression"), h("b", null, tp + " min")) : null,
           tv ? h("div", { class: "fort" }, h("small", null, "Vapeur"), h("b", null, tv + " min")) : null)),
       h("div", { class: "corps" },
+        h("section", { class: "vigilance", "aria-label": "Points de vigilance" },
+          h("h2", null, "⚠ Attention, avant de commencer"),
+          h("ul", null, vigilance.map(function (v) { return h("li", null, v); }))),
+        fi.note ? h("div", { class: "carte notre-note" }, h("b", null, "📝 Notre note : "), fi.note) : null,
+        blocModes(r),
         h("div", { class: "reglages" },
           h("div", { class: "carte" },
             h("div", { class: "etiquette", id: "lbl-pers" }, "Personnes"),
@@ -245,21 +297,38 @@
           !c.ok && maxOk ? h("button", { type: "button", class: "lien", onclick: function () { changer(maxOk); } },
             "Passer à " + maxOk + (maxOk > 1 ? " personnes" : " personne") + ", le maximum pour ta cuve") : null,
           !c.ok && !maxOk ? h("div", { class: "point erreur" }, h("i", { "aria-hidden": "true" }, "!"), h("span", null, "Cette recette ne convient pas à ta cuve.")) : null),
+        h("button", { type: "button", class: "btn clair", onclick: function () { ajouterAuxCourses(r, p); router(); } }, "🛒 Ajouter aux courses (" + p + " pers.)"),
         f !== 1 ? h("p", { class: "note", style: "margin:0" },
           "Quantités recalculées pour " + p + (p > 1 ? " personnes" : " personne") + " (recette de base : " + r.portions + "). Les temps de cuisson ne changent pas ; dans les étapes, les quantités citées sont celles de la recette de base.") : null,
         h("section", { class: "carte" }, h("h2", null, "Ingrédients"), h("ul", { class: "ing" }, ingredients)),
         h("section", { class: "carte" }, h("h2", null, "Étapes"),
           h("ol", { class: "etapes" }, r.etapes.map(function (e) {
-            return h("li", null, h("div", null, h("span", { class: "mode" }, e.mode + (e.duree_min ? ", " + e.duree_min + " min" : "") + " : "), e.texte));
+            var mo = MODES[e.mode.toLowerCase()];
+            return h("li", null, h("div", null,
+              h("span", { class: "puce-mode " + (mo ? mo.classe : "aucun") }, e.mode + (e.duree_min ? " · " + e.duree_min + " min" : "")),
+              h("div", { style: "margin-top:4px" }, e.texte)));
           })),
           h("p", { class: "note", style: "margin:12px 0 0" }, "Ouvre seulement quand plus aucune vapeur ne sort de la valve.")),
-        r.vigilance && r.vigilance.length ? h("section", { class: "carte" }, h("h2", null, "Points de vigilance"),
-          h("ul", { class: "vig" }, r.vigilance.map(function (v) { return h("li", null, v); }))) : null,
-        h("section", { class: "carte" }, h("h2", null, "Recoupée avec"),
+        r.changements && r.changements.length ? h("section", { class: "carte" }, h("h2", null, "Ce que Cooketmoi a changé"),
+          h("ul", { class: "vig" }, r.changements.map(function (v) { return h("li", null, v); }))) : null,
+        blocCarnet(r),
+        r.origine ? h("details", { class: "aide" }, h("summary", null, "Ma recette d'origine"),
+          h("p", { class: "etiquette" }, "Ingrédients"), h("ul", null, r.origine.ingredients.map(function (x) { return h("li", null, x); })),
+          r.origine.etapes.length ? [h("p", { class: "etiquette" }, "Étapes"), h("ol", null, r.origine.etapes.map(function (x) { return h("li", null, x); }))] : null) : null,
+        h("section", { class: "carte" }, h("h2", null, r.perso ? "Temps recoupé avec" : "Recoupée avec"),
           h("ul", { class: "sources" }, r.sources.map(function (s) {
             return h("li", null, h("a", { href: s.url, target: "_blank", rel: "noopener" }, s.nom));
           })),
-          h("p", { class: "note", style: "margin:10px 0 0" }, "Recette originale de Cooketmoi, encore « à tester » : elle n'a pas encore été réussie en vrai par une famille."))),
+          h("p", { class: "note", style: "margin:10px 0 0" }, r.perso
+            ? "Recette convertie par Cooketmoi à partir de ta recette, pour l'usage privé de ta famille. Elle reste « à tester » tant que vous ne l'avez pas réussie."
+            : "Recette originale de Cooketmoi, encore « à tester » : elle n'a pas encore été réussie en vrai par une famille.")),
+        r.perso ? h("button", { type: "button", class: "lien", style: "align-self:center;margin-bottom:8px", onclick: function () {
+          if (!confirm("Supprimer « " + r.nom + " » de ton carnet ?")) return;
+          carnet.mes = carnet.mes.filter(function (x) { return x.id !== r.id; });
+          delete carnet.fiches[r.id];
+          carnet.courses.recettes = carnet.courses.recettes.filter(function (x) { return x.id !== r.id; });
+          sauver(); toast("Recette supprimée"); aller("#/carnet");
+        } }, "Supprimer cette recette") : null),
       h("div", { class: "pied" },
         c.ok ? h("a", { class: "btn", href: "#/cuisine/" + encodeURIComponent(r.id) }, icone("chrono"), "Je lance la cuisson")
              : h("button", { class: "btn", type: "button", "aria-disabled": "true", onclick: function () { var s = document.querySelector(".ctrl"); if (s) s.scrollIntoView({ behavior: "smooth" }); } }, "Corrige d'abord les erreurs")));
@@ -301,6 +370,10 @@
         h("h1", { style: "font-size:20px" }, r.nom + " · " + p + (p > 1 ? " pers." : " pers."))),
       h("div", { class: "corps" },
         h("div", null, h("span", { class: "etape-mode" }, e.mode + (e.duree_min ? " · " + e.duree_min + " min" : ""))),
+        (MODES[e.mode.toLowerCase()] || SANS_MODE[e.mode.toLowerCase()]) ? h("p", { class: "note", style: "margin:-8px 0 0;color:var(--argent)" },
+          MODES[e.mode.toLowerCase()] ? MODES[e.mode.toLowerCase()].ou : SANS_MODE[e.mode.toLowerCase()]) : null,
+        n === 0 && r.vigilance && r.vigilance.length ? h("div", { class: "vigilance sombre" }, h("h2", null, "⚠ À surveiller"),
+          h("ul", null, r.vigilance.map(function (v) { return h("li", null, v); }))) : null,
         h("p", { class: "etape-texte", style: "margin:0" }, e.texte),
         sousPression ? h("p", { class: "note", style: "margin:0;color:var(--argent)" }, "Ouvre seulement quand plus aucune vapeur ne sort de la valve.") : null,
         bloc),
@@ -308,7 +381,7 @@
         h("div", { class: "nav2" },
           n > 0 ? h("a", { class: "btn clair", href: "#/cuisine/" + encodeURIComponent(r.id) + "/" + (n - 1) }, "Précédent") : h("span"),
           n < total - 1 ? h("a", { class: "btn", href: "#/cuisine/" + encodeURIComponent(r.id) + "/" + (n + 1) }, "Suivant")
-                        : h("a", { class: "btn", href: "#/recette/" + encodeURIComponent(r.id) }, "Terminé"))));
+                        : h("a", { class: "btn", href: "#/reussi/" + encodeURIComponent(r.id) }, "Terminé"))));
     afficher(ecran);
     garderEcranAllume();
   }
@@ -355,10 +428,572 @@
     if (document.visibilityState === "visible" && /^#\/cuisine\//.test(location.hash) && !verrouEcran) garderEcranAllume();
   });
 
+  // ---------- Carnet familial (gardé sur le téléphone) ----------
+
+  var K = window.Courses, V = window.Convertir, REFS = window.References;
+  var carnet = chargerCarnet();
+
+  function chargerCarnet() {
+    var d;
+    try { d = JSON.parse(lire("cooketmoi.carnet") || "{}") || {}; } catch (e) { d = {}; }
+    d.membres = Array.isArray(d.membres) ? d.membres : [];
+    d.fiches = d.fiches && typeof d.fiches === "object" ? d.fiches : {};
+    d.mes = Array.isArray(d.mes) ? d.mes : [];
+    d.courses = d.courses && typeof d.courses === "object" ? d.courses : {};
+    d.courses.recettes = Array.isArray(d.courses.recettes) ? d.courses.recettes : [];
+    d.courses.coches = d.courses.coches || {};
+    d.courses.extras = Array.isArray(d.courses.extras) ? d.courses.extras : [];
+    return d;
+  }
+  function sauver() { ecrire("cooketmoi.carnet", JSON.stringify(carnet)); }
+  function fiche(id) { return carnet.fiches[id] || (carnet.fiches[id] = { fav: false, note: "", testee: false, votes: {} }); }
+  function ficheSi(id) { return carnet.fiches[id] || { fav: false, note: "", testee: false, votes: {} }; }
+  function toutes() { return carnet.mes.concat(RECETTES); }
+  function score(id) {
+    var v = ficheSi(id).votes || {}, p = 0, n = 0;
+    Object.keys(v).forEach(function (k) { if (carnet.membres.indexOf(k) >= 0) { if (v[k] > 0) p++; else if (v[k] < 0) n++; } });
+    return { pour: p, contre: n };
+  }
+  function pluriel(n, mot) { return n + " " + mot + (n > 1 ? "s" : ""); }
+
+  var ICONES_NAV = {
+    livre: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/></svg>',
+    coeur: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+    photo: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    panier: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 8H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>'
+  };
+
+  function nav(actif) {
+    var n = carnet.courses.recettes.length;
+    return h("nav", { class: "nav", "aria-label": "Menu principal" },
+      [["#/", "Recettes", "livre"], ["#/carnet", "Carnet", "coeur"], ["#/convertir", "Convertir", "photo"], ["#/courses", "Courses", "panier"]].map(function (x) {
+        return h("a", { href: x[0], "aria-current": actif === x[0] ? "page" : null },
+          h("span", { html: ICONES_NAV[x[2]], style: "display:flex;position:relative" }),
+          h("span", null, x[1]),
+          x[2] === "panier" && n ? h("b", { class: "pastille-nb", "aria-label": pluriel(n, "recette") + " dans la liste" }, String(n)) : null);
+      }));
+  }
+
+  function ficheRecette(r, m) {
+    var p = C.portionsParDefaut(r, m);
+    var cuisson = r.pression_min || r.vapeur_min;
+    var f = ficheSi(r.id), s = score(r.id);
+    return h("a", { class: "fiche", href: "#/recette/" + encodeURIComponent(r.id) },
+      h("div", { class: "minicadran", "aria-hidden": "true" },
+        cuisson ? [h("b", null, String(cuisson)), h("small", null, "min")] : h("small", null, "sans pression")),
+      h("div", { class: "txt" },
+        h("div", { class: "nom" }, r.nom),
+        h("div", { class: "info" }, (r.perso ? "Ma recette convertie" : r.categorie) + " · " + p + " pers." +
+          (s.pour || s.contre ? " · 👍 " + s.pour + (s.contre ? " 👎 " + s.contre : "") : ""))),
+      f.testee ? h("span", { class: "badge vert" }, "Testée ✓") : h("span", { class: "badge" }, "À tester"));
+  }
+
+  // ---------- Écran : carnet ----------
+
+  function ecranCarnet() {
+    var m = modeleChoisi();
+    var mes = carnet.mes;
+    var favoris = RECETTES.filter(function (r) { return ficheSi(r.id).fav; });
+    var testees = toutes().filter(function (r) { return ficheSi(r.id).testee; });
+    var champ = h("input", { type: "text", placeholder: "Prénom", "aria-label": "Prénom d'un membre de la famille", maxlength: "20", autocomplete: "off" });
+
+    function ajouterMembre(e) {
+      e.preventDefault();
+      var nom = champ.value.trim();
+      if (!nom) return;
+      if (carnet.membres.indexOf(nom) < 0) carnet.membres.push(nom);
+      sauver(); ecranCarnet();
+    }
+
+    function tirage() {
+      var aimes = toutes().filter(function (r) {
+        var f = ficheSi(r.id), s = score(r.id);
+        return (f.fav || f.testee || s.pour) && s.contre === 0 && C.controler(r, m, C.portionsParDefaut(r, m)).ok;
+      });
+      if (!aimes.length) { toast("Ajoute d'abord des recettes au carnet ❤️"); return; }
+      var r = aimes[Math.floor(Math.random() * aimes.length)];
+      toast("Ce soir : " + r.nom + " 🎉");
+      setTimeout(function () { aller("#/recette/" + encodeURIComponent(r.id)); }, 900);
+    }
+
+    var vide = !mes.length && !favoris.length && !testees.length;
+    afficher(h("div", { class: "ecran avecnav" },
+      h("div", { class: "tete" },
+        h("div", { class: "ligne" }, marque(), h("a", { class: "rond", href: "#/reglages", "aria-label": "Réglages" }, icone("reglages"))),
+        h("h1", null, "Notre carnet"),
+        h("p", { class: "soustitre" }, "Vos recettes, vos notes, vos votes. Tout reste sur ce téléphone."),
+        h("button", { class: "btn", type: "button", onclick: tirage }, "🎲 On mange quoi ce soir ?")),
+      h("div", { class: "corps" },
+        h("section", { class: "carte" },
+          h("h2", null, "La famille"),
+          h("p", { class: "note", style: "margin:0 0 10px" }, "Chacun vote 👍 ou 👎 sur les recettes. « On mange quoi ce soir ? » ne propose que les plats que personne n'a refusés."),
+          h("div", { class: "membres" }, carnet.membres.map(function (nom) {
+            return h("span", { class: "membre" }, nom,
+              h("button", { type: "button", "aria-label": "Retirer " + nom, onclick: function () {
+                if (!confirm("Retirer " + nom + " de la famille ? Ses votes ne compteront plus.")) return;
+                carnet.membres = carnet.membres.filter(function (x) { return x !== nom; }); sauver(); ecranCarnet();
+              } }, "✕"));
+          })),
+          h("form", { class: "ajout-ligne", onsubmit: ajouterMembre }, champ, h("button", { class: "btn petit", type: "submit" }, "Ajouter"))),
+        vide ? h("div", { class: "vide" },
+          h("p", { style: "margin:0 0 12px" }, "Ton carnet est vide. Touche ❤️ sur une recette pour l'y garder, ou convertis ta propre recette."),
+          h("a", { class: "btn", href: "#/convertir" }, "Convertir une recette"),
+          h("a", { class: "btn clair", href: "#/", style: "margin-top:8px" }, "Voir les recettes")) : null,
+        mes.length ? h("section", null, h("h2", { class: "titre-liste" }, "Mes recettes converties (" + mes.length + ")"),
+          h("div", { class: "liste serree" }, mes.map(function (r) { return ficheRecette(r, m); }))) : null,
+        favoris.length ? h("section", null, h("h2", { class: "titre-liste" }, "Nos favorites (" + favoris.length + ")"),
+          h("div", { class: "liste serree" }, favoris.map(function (r) { return ficheRecette(r, m); }))) : null,
+        testees.length ? h("section", null, h("h2", { class: "titre-liste" }, "Réussies chez nous (" + testees.length + ")"),
+          h("div", { class: "liste serree" }, testees.map(function (r) { return ficheRecette(r, m); }))) : null),
+      nav("#/carnet")));
+  }
+
+  // Bloc « Notre carnet » sur la fiche d'une recette.
+  function blocCarnet(r) {
+    var f = ficheSi(r.id);
+    var note = h("textarea", { rows: "3", placeholder: "Ex. : +2 min la prochaine fois, un peu moins de sel…", "aria-label": "Nos notes sur cette recette" });
+    note.value = f.note || "";
+    note.addEventListener("input", function () { fiche(r.id).note = note.value; sauver(); });
+    return h("section", { class: "carte", "aria-label": "Notre carnet" },
+      h("h2", null, "Notre carnet"),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "action" + (f.fav ? " on" : ""), "aria-pressed": f.fav ? "true" : "false", onclick: function () {
+          fiche(r.id).fav = !f.fav; sauver(); toast(!f.fav ? "Gardée dans le carnet ❤️" : "Retirée du carnet"); router();
+        } }, f.fav ? "❤️ Dans le carnet" : "🤍 Garder"),
+        h("button", { type: "button", class: "action" + (f.testee ? " on vert" : ""), "aria-pressed": f.testee ? "true" : "false", onclick: function () {
+          var x = fiche(r.id); x.testee = !f.testee; x.testeeLe = x.testee ? new Date().toISOString().slice(0, 10) : null; sauver(); router();
+        } }, f.testee ? "✓ Réussie chez nous" : "On l'a réussie")),
+      h("label", { class: "etiquette", style: "display:block;margin:12px 0 6px" }, "Nos notes"),
+      note,
+      h("div", { class: "etiquette", style: "margin:12px 0 6px" }, "Les votes"),
+      carnet.membres.length ? h("div", { class: "votes" }, carnet.membres.map(function (nom) {
+        var v = (f.votes || {})[nom] || 0;
+        function voter(x) { var fi = fiche(r.id); fi.votes = fi.votes || {}; fi.votes[nom] = v === x ? 0 : x; sauver(); router(); }
+        return h("div", { class: "vote" }, h("span", null, nom),
+          h("button", { type: "button", "aria-label": nom + " aime", "aria-pressed": v > 0 ? "true" : "false", class: v > 0 ? "on" : "", onclick: function () { voter(1); } }, "👍"),
+          h("button", { type: "button", "aria-label": nom + " n'aime pas", "aria-pressed": v < 0 ? "true" : "false", class: v < 0 ? "on" : "", onclick: function () { voter(-1); } }, "👎"));
+      })) : h("p", { class: "note", style: "margin:0" }, h("a", { href: "#/carnet" }, "Ajoute les prénoms de la famille"), " pour que chacun puisse voter."));
+  }
+
+  // Après la cuisson : réussie ou pas ?
+  function ecranReussi(id) {
+    var r = trouver(id);
+    if (!r) return ecranIntrouvable();
+    var note = h("textarea", { rows: "3", placeholder: "Ex. : +2 min la prochaine fois", "aria-label": "Qu'est-ce qu'on change la prochaine fois ?" });
+    note.value = ficheSi(r.id).note || "";
+    function fin(reussie) {
+      var f = fiche(r.id);
+      f.note = note.value;
+      if (reussie) { f.testee = true; f.testeeLe = new Date().toISOString().slice(0, 10); f.fav = true; }
+      sauver();
+      toast(reussie ? "Bravo ! Badge « testée » ajouté 🎉" : "Noté pour la prochaine fois");
+      aller("#/recette/" + encodeURIComponent(r.id));
+    }
+    afficher(h("div", { class: "ecran" },
+      h("div", { class: "tete" }, marque(), h("h1", null, "Alors, c'était réussi ?"), h("p", { class: "soustitre" }, r.nom)),
+      h("div", { class: "corps" },
+        h("p", { style: "margin:0" }, "Le badge « testée » n'est donné que si le plat était vraiment réussi. C'est ce qui rend vos recettes fiables."),
+        h("label", { class: "etiquette" }, "Qu'est-ce qu'on change la prochaine fois ?"), note,
+        h("p", { class: "note", style: "margin:0" }, "Rappel d'entretien : rince le joint et la soupape une fois l'appareil refroidi, comme l'indique la notice.")),
+      h("div", { class: "pied" }, h("div", { class: "nav2" },
+        h("button", { class: "btn clair", type: "button", onclick: function () { fin(false); } }, "Pas tout à fait"),
+        h("button", { class: "btn", type: "button", onclick: function () { fin(true); } }, "Oui, réussie 🎉")))));
+  }
+
+  // ---------- Écran : liste de courses ----------
+
+  function ajouterAuxCourses(r, p) {
+    var l = carnet.courses.recettes, deja = false;
+    l.forEach(function (x) { if (x.id === r.id) { x.p = p; deja = true; } });
+    if (!deja) l.push({ id: r.id, p: p });
+    sauver();
+    toast(deja ? "Liste mise à jour : " + p + " pers. 🛒" : "Ajoutée aux courses pour " + p + " pers. 🛒");
+  }
+
+  function ecranCourses() {
+    var choix = [];
+    carnet.courses.recettes.forEach(function (x) { var r = trouver(x.id); if (r) choix.push({ recette: r, portions: x.p }); });
+    var rayons = K.calculer(choix);
+    var co = carnet.courses.coches;
+    var champ = h("input", { type: "text", placeholder: "Ajouter un article (pain, lessive…)", "aria-label": "Ajouter un article", autocomplete: "off" });
+
+    function cocher(cle) { co[cle] = !co[cle]; sauver(); ecranCourses(); }
+    function article(cle, nom, qte, detail) {
+      return h("label", { class: "article" + (co[cle] ? " fait" : "") },
+        h("input", { type: "checkbox", checked: !!co[cle], onchange: function () { cocher(cle); } }),
+        h("span", { class: "txt" }, h("b", null, nom), detail ? h("small", null, detail) : null),
+        qte ? h("span", { class: "qte" }, qte) : null);
+    }
+    function partager() {
+      var restants = rayons.map(function (r) { return { rayon: r.rayon, articles: r.articles.filter(function (a) { return !co[a.cle]; }) }; }).filter(function (r) { return r.articles.length; });
+      var t = K.texte(restants, carnet.courses.extras.filter(function (e) { return !co["extra:" + e]; }));
+      if (navigator.share) navigator.share({ title: "Liste de courses", text: t }).catch(function () {});
+      else (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast("Liste copiée ✓ Colle-la dans WhatsApp ou un SMS"); })
+        .catch(function () { window.prompt("Copie la liste :", t); });
+    }
+    var vide = !choix.length && !carnet.courses.extras.length;
+    afficher(h("div", { class: "ecran avecnav" },
+      h("div", { class: "tete" },
+        h("div", { class: "ligne" }, marque(), h("a", { class: "rond", href: "#/reglages", "aria-label": "Réglages" }, icone("reglages"))),
+        h("h1", null, "Liste de courses"),
+        h("p", { class: "soustitre" }, choix.length ? "Pour " + pluriel(choix.length, "recette") + ", quantités calculées par Cooketmoi." : "Ajoute des recettes avec le bouton 🛒 de chaque recette.")),
+      h("div", { class: "corps" },
+        choix.length ? h("div", { class: "membres" }, choix.map(function (c) {
+          return h("span", { class: "membre" }, h("a", { href: "#/recette/" + encodeURIComponent(c.recette.id) }, c.recette.nom + " · " + c.portions + " pers."),
+            h("button", { type: "button", "aria-label": "Retirer " + c.recette.nom + " de la liste", onclick: function () {
+              carnet.courses.recettes = carnet.courses.recettes.filter(function (x) { return x.id !== c.recette.id; }); sauver(); ecranCourses();
+            } }, "✕"));
+        })) : null,
+        vide ? h("div", { class: "vide" }, h("p", { style: "margin:0 0 12px" }, "Ta liste est vide."), h("a", { class: "btn", href: "#/" }, "Choisir des recettes")) : null,
+        rayons.map(function (r) {
+          return h("section", { class: "carte rayon" }, h("h2", null, r.rayon),
+            r.articles.slice().sort(function (a, b) { return (co[a.cle] ? 1 : 0) - (co[b.cle] ? 1 : 0); }).map(function (a) {
+              return article(a.cle, a.nom, a.qte, a.recettes.length > 1 ? a.recettes.join(" + ") : "");
+            }));
+        }),
+        carnet.courses.extras.length ? h("section", { class: "carte rayon" }, h("h2", null, "En plus"),
+          carnet.courses.extras.map(function (e) {
+            return h("div", { class: "ligne-extra" }, article("extra:" + e, e, "", ""),
+              h("button", { type: "button", class: "x", "aria-label": "Supprimer " + e, onclick: function () {
+                carnet.courses.extras = carnet.courses.extras.filter(function (x) { return x !== e; }); delete co["extra:" + e]; sauver(); ecranCourses();
+              } }, "✕"));
+          })) : null,
+        h("form", { class: "ajout-ligne", onsubmit: function (e) {
+          e.preventDefault(); var t = champ.value.trim(); if (!t) return;
+          if (carnet.courses.extras.indexOf(t) < 0) carnet.courses.extras.push(t); sauver(); ecranCourses();
+        } }, champ, h("button", { class: "btn petit", type: "submit" }, "Ajouter")),
+        choix.length ? h("p", { class: "note", style: "margin:0" }, "L'eau n'est pas comptée. Les épices sans quantité sont à vérifier dans ton placard.") : null,
+        !vide ? h("div", { class: "nav2", style: "margin-bottom:12px" },
+          h("button", { class: "btn clair", type: "button", onclick: function () {
+            if (!confirm("Vider toute la liste de courses ?")) return;
+            carnet.courses = { recettes: [], coches: {}, extras: [] }; sauver(); ecranCourses();
+          } }, "Vider"),
+          h("button", { class: "btn", type: "button", onclick: partager }, "Partager")) : null),
+      nav("#/courses")));
+  }
+
+  // ---------- Écran : convertir une recette normale en recette Cookeo ----------
+
+  var conv = chargerBrouillon();
+  function chargerBrouillon() {
+    try { var b = JSON.parse(lire("cooketmoi.brouillon") || "null"); if (b && typeof b === "object") return b; } catch (e) { /* rien */ }
+    return { texte: "", ecarts: {}, douteux: {} };
+  }
+  function sauverBrouillon() { ecrire("cooketmoi.brouillon", JSON.stringify(conv)); }
+  function oublierBrouillon() { conv = { texte: "", ecarts: {}, douteux: {} }; sauverBrouillon(); }
+
+  function ecranConvertir() {
+    var zone = h("textarea", { rows: "10", placeholder: "Colle ici le texte de ta recette : le titre, les ingrédients et les étapes.", "aria-label": "Texte de la recette" });
+    zone.value = conv.texte || "";
+    zone.addEventListener("input", function () { conv.texte = zone.value; conv.ecarts = {}; conv.douteux = {}; sauverBrouillon(); });
+    var etat = h("div", { class: "lecture", role: "status", "aria-live": "polite" });
+    var photo = h("input", { type: "file", accept: "image/*", capture: "environment", style: "display:none", onchange: function () { lireImage(photo); } });
+    var galerie = h("input", { type: "file", accept: "image/*", style: "display:none", onchange: function () { lireImage(galerie); } });
+
+    function lireImage(input) {
+      var f = input.files && input.files[0];
+      input.value = "";
+      if (!f) return;
+      etat.textContent = "Préparation de la lecture…";
+      etat.className = "lecture on";
+      lirePhoto(f, function (t) { etat.textContent = t; }).then(function (res) {
+        conv.texte = res.texte; conv.ecarts = res.ecarts; conv.douteux = res.douteux; sauverBrouillon();
+        zone.value = res.texte;
+        var n = Object.keys(res.ecarts).length + Object.keys(res.douteux).length;
+        etat.textContent = "Photo lue ✓ " + (n ? n + " ligne" + (n > 1 ? "s" : "") + " à vérifier. " : "") + "Relis le texte, corrige si besoin, puis touche « Lire la recette ».";
+      }).catch(function () {
+        etat.textContent = "La photo n'a pas pu être lue. Vérifie ta connexion pour la première utilisation, ou colle le texte.";
+      });
+    }
+
+    function suivant() {
+      if (!zone.value.trim()) { toast("Colle d'abord une recette ou prends-la en photo"); return; }
+      conv.texte = zone.value;
+      var id = V.idDe(conv.texte);
+      var deja = carnet.mes.filter(function (r) { return r.id === id; })[0];
+      if (deja) { toast("Déjà convertie : elle est dans ton carnet"); return aller("#/recette/" + encodeURIComponent(id)); }
+      var L = V.lireTexte(conv.texte);
+      conv.titre = L.titre; conv.portions = L.portions; conv.lignes = L.ingredients.map(function (b) { return { brut: b, poids: null }; });
+      conv.etapes = L.etapes; conv.famille = null; conv.compare = false;
+      sauverBrouillon();
+      aller("#/convertir/verifier");
+    }
+
+    afficher(h("div", { class: "ecran avecnav" },
+      h("div", { class: "tete" },
+        h("div", { class: "ligne" }, marque(), h("a", { class: "rond", href: "#/reglages", "aria-label": "Réglages" }, icone("reglages"))),
+        h("h1", null, "Convertir une recette"),
+        h("p", { class: "soustitre" }, "Une recette normale devient une recette pour ton " + modeleChoisi().nom + ", vérifiée, avec sa liste de courses.")),
+      h("div", { class: "corps" },
+        h("div", { class: "nav2" },
+          h("button", { class: "btn", type: "button", onclick: function () { photo.click(); } }, "📷 Photo"),
+          h("button", { class: "btn second", type: "button", onclick: function () { galerie.click(); } }, "🖼️ Capture")),
+        photo, galerie, etat,
+        h("p", { class: "note", style: "margin:0" }, "🔒 La photo est lue sur ton téléphone : elle n'est envoyée nulle part et n'est pas gardée."),
+        h("label", { class: "etiquette" }, "Ou colle le texte de la recette"),
+        zone,
+        h("details", { class: "aide" }, h("summary", null, "J'ai un lien vers une recette"),
+          h("p", null, "Ouvre la page, sélectionne le titre, les ingrédients et les étapes, copie, puis colle ici. Cooketmoi ne va pas chercher les sites lui-même : ta recette reste chez toi."),
+          h("p", null, "Astuce : sur iPhone, une photo de recette dans l'appli Photos permet aussi de sélectionner le texte (appui long), puis « Copier ».")),
+        h("details", { class: "aide" }, h("summary", null, "Quels plats sont pris en charge ?"),
+          h("p", null, "Ceux dont le temps au Cookeo est recoupé dans au moins 2 sources fiables : mijotés de bœuf, de porc, d'agneau, de veau, de lapin, de poulet ou de dinde ; pâtes ; risottos ; soupes et veloutés."),
+          h("p", null, "Les gâteaux, les poissons et les légumes seuls arriveront plus tard. Cooketmoi préfère refuser plutôt que deviner un temps."))),
+      h("div", { class: "pied", style: "bottom:64px" }, h("button", { class: "btn", type: "button", onclick: suivant }, "Lire la recette")),
+      nav("#/convertir")));
+  }
+
+  // Lignes lues avec les doutes de la photo (deux lectures en désaccord, chiffre peu net).
+  function lignesLues() {
+    return (conv.lignes || []).map(function (l) {
+      var r = V.lireLigne(l.brut, l.poids);
+      r.ignore = !!l.ignore;
+      var cle = V.nettoyer(l.brut);
+      if (conv.ecarts && conv.ecarts[cle]) r.doutes.unshift("Les deux lectures de la photo ne sont pas d'accord.");
+      else if (conv.douteux && conv.douteux[cle]) r.doutes.unshift("Chiffre peu net sur la photo : vérifie cette ligne.");
+      return r;
+    });
+  }
+
+  function ecranVerifier() {
+    if (!conv.lignes) return aller("#/convertir");
+    var lues = lignesLues();
+    var actives = lues.filter(function (l) { return !l.ignore; });
+    var cands = V.familles(conv.titre || "", actives);
+    if (conv.famille && conv.famille !== "autre" && !REFS.familles[conv.famille]) conv.famille = null;
+    if (!conv.famille && cands.length === 1) conv.famille = cands[0].cle;
+    var nbDoutes = actives.reduce(function (s, l) { return s + (l.doutes.length ? 1 : 0); }, 0);
+    var manque = [];
+    if (!conv.titre || !conv.titre.trim()) manque.push("le nom du plat");
+    if (!conv.portions) manque.push("le nombre de personnes");
+    if (!actives.length) manque.push("les ingrédients");
+    if (!conv.famille) manque.push("le type de plat");
+    var bloque = nbDoutes || manque.length || conv.famille === "autre" || !conv.compare;
+
+    function maj(fn) { fn(); sauverBrouillon(); ecranVerifier(); }
+
+    var titre = h("input", { type: "text", value: conv.titre || "", "aria-label": "Nom du plat", placeholder: "Nom du plat" });
+    titre.addEventListener("change", function () { maj(function () { conv.titre = titre.value.trim(); }); });
+
+    var lignes = lues.map(function (l, k) {
+      var champ = h("input", { type: "text", value: l.brut, "aria-label": "Ingrédient " + (k + 1) });
+      champ.addEventListener("change", function () { maj(function () {
+        var avant = V.nettoyer(conv.lignes[k].brut);
+        conv.lignes[k].brut = champ.value; conv.lignes[k].poids = null;
+        if (conv.ecarts) delete conv.ecarts[avant];
+        if (conv.douteux) delete conv.douteux[avant];
+      }); });
+      var cle = V.nettoyer(conv.lignes[k].brut);
+      var autre = conv.ecarts && conv.ecarts[cle];
+      var ok = !l.doutes.length;
+      var lu = l.qte === null ? (l.type === "epice" || l.type === "assaisonnement" ? "selon le goût" : "")
+        : (String(Math.round(l.qte * 100) / 100).replace(".", ",") + " " + (l.unite === "pièce" ? "×" : l.unite));
+      var poids = null;
+      if (l.demandePoids || conv.lignes[k].poids) {
+        poids = h("input", { type: "number", inputmode: "numeric", min: "1", max: "5000", value: conv.lignes[k].poids || "", "aria-label": "Poids en grammes ou volume en ml pour " + l.nom, placeholder: "g ou ml" });
+        poids.addEventListener("change", function () { maj(function () { var v = parseFloat(poids.value); conv.lignes[k].poids = v > 0 ? v : null; }); });
+      }
+      if (conv.lignes[k].poids && l.demandePoids === false && l.doutes.length === 0) { /* poids saisi : doute levé */ }
+      return h("div", { class: "ligne-ing" + (l.ignore ? " ignoree" : ok ? " ok" : " ko") },
+        h("div", { class: "rangee" }, champ,
+          h("button", { type: "button", class: "x", "aria-label": l.ignore ? "Remettre cette ligne" : "Ce n'est pas un ingrédient", title: l.ignore ? "Remettre" : "Pas un ingrédient",
+            onclick: function () { maj(function () { conv.lignes[k].ignore = !conv.lignes[k].ignore; }); } }, l.ignore ? "↺" : "✕")),
+        l.ignore ? h("small", null, "Ignorée (pas un ingrédient)") :
+        ok ? h("small", null, "✓ Lu : " + [lu, l.nom].filter(Boolean).join(" ") + (l.estime ? " · " + l.estime : "") + (l.quand === "fin" ? " · après la pression" : ""))
+           : h("div", { class: "doutes" }, l.doutes.map(function (d) { return h("div", null, "⚠ " + d); }),
+               autre ? h("div", { class: "choix2" },
+                 h("button", { type: "button", class: "btn petit clair", onclick: function () { maj(function () { delete conv.ecarts[cle]; }); } }, "« " + conv.lignes[k].brut + " »"),
+                 h("button", { type: "button", class: "btn petit clair", onclick: function () { maj(function () { delete conv.ecarts[cle]; conv.lignes[k].brut = autre; }); } }, "« " + autre + " »")) : null,
+               conv.douteux && conv.douteux[cle] && !autre ? h("button", { type: "button", class: "btn petit clair", onclick: function () { maj(function () { delete conv.douteux[cle]; }); } }, "C'est correct") : null,
+               poids ? h("div", { class: "rangee" }, h("span", { class: "etiquette" }, "Poids (g) ou volume (ml) :"), poids) : null));
+    });
+
+    var listeFam = cands.length ? cands : [];
+    var toutesFam = Object.keys(REFS.familles).map(function (c) { var d = REFS.familles[c]; return { cle: c, min: d.min, label: d.label, plage: d.plage }; });
+    function radio(f) {
+      return h("label", { class: "choix" },
+        h("input", { type: "radio", name: "famille", checked: conv.famille === f.cle, onchange: function () { maj(function () { conv.famille = f.cle; }); } }),
+        h("div", { class: "txt" }, h("div", { class: "nom" }, f.cle === "autre" ? "Autre chose" : f.label.charAt(0).toUpperCase() + f.label.slice(1)),
+          h("div", { class: "info" }, f.cle === "autre" ? "Pas encore pris en charge" : f.min + " min sous pression (sources : " + f.plage + ")")));
+    }
+    var proches = conv.famille === "autre" ? RECETTES.filter(function (r) {
+      var mots = V.sa(conv.titre || "").split(/[^a-z]+/).filter(function (w) { return w.length > 3; });
+      return mots.some(function (w) { return V.sa(r.nom).indexOf(w) >= 0; });
+    }).slice(0, 5) : [];
+
+    afficher(h("div", { class: "ecran" },
+      h("div", { class: "tete" },
+        h("div", { class: "ligne" }, h("a", { class: "rond", href: "#/convertir", "aria-label": "Retour" }, icone("retour")), h("span", { class: "etape-num" }, "Vérification")),
+        h("h1", null, "Vérifie la lecture"),
+        h("p", { class: "soustitre" }, "Rien n'est deviné : chaque doute doit être corrigé avant de convertir.")),
+      h("div", { class: "corps" },
+        h("section", { class: "carte" }, h("label", { class: "etiquette" }, "Nom du plat"), titre,
+          h("div", { class: "etiquette", style: "margin-top:12px" }, "Recette prévue pour"),
+          h("div", { class: "pas", role: "group", "aria-label": "Nombre de personnes de la recette d'origine" },
+            h("button", { type: "button", "aria-label": "Une personne de moins", onclick: function () { maj(function () { conv.portions = Math.max(1, (conv.portions || 2) - 1); }); } }, "−"),
+            h("b", null, conv.portions ? conv.portions + " pers." : "?"),
+            h("button", { type: "button", "aria-label": "Une personne de plus", onclick: function () { maj(function () { conv.portions = Math.min(12, (conv.portions || 0) + 1); }); } }, "+")),
+          !conv.portions ? h("div", { class: "doutes" }, "⚠ Le nombre de personnes n'est pas indiqué : choisis-le.") : null),
+        h("section", { class: "carte" }, h("h2", null, "Ingrédients (" + actives.length + ")"),
+          nbDoutes ? h("p", { class: "alerte-txt" }, pluriel(nbDoutes, "ligne") + " à corriger") : actives.length ? h("p", { class: "ok-txt" }, "Toutes les lignes sont comprises ✓") : null,
+          lignes,
+          h("button", { type: "button", class: "lien", style: "color:var(--rouge)", onclick: function () { maj(function () { conv.lignes.push({ brut: "", poids: null }); }); } }, "+ Ajouter un ingrédient oublié")),
+        h("section", { class: "carte" }, h("h2", null, "Type de plat"),
+          h("p", { class: "note", style: "margin:0 0 8px" }, "Le temps de cuisson vient de ce choix : il est recoupé dans au moins 2 recettes Cookeo fiables."),
+          listeFam.map(radio),
+          h("details", { class: "aide", open: !cands.length || null }, h("summary", null, cands.length ? "Ce n'est pas ça ?" : "Choisis le type de plat"),
+            toutesFam.filter(function (f) { return !listeFam.some(function (x) { return x.cle === f.cle; }); }).map(radio), radio({ cle: "autre" })),
+          conv.famille === "autre" ? h("div", { class: "ctrl ko" }, h("h2", null, "Pas encore pris en charge"),
+            h("p", { style: "margin:0" }, "Aucun temps Cookeo recoupé dans 2 sources fiables pour ce plat : Cooketmoi préfère ne pas deviner."),
+            proches.length ? [h("p", { style: "margin:8px 0 0" }, "Recettes proches dans la bibliothèque :"), proches.map(function (r) { return h("a", { class: "lien", href: "#/recette/" + encodeURIComponent(r.id) }, r.nom); })] : null) : null),
+        conv.etapes && conv.etapes.length ? h("details", { class: "aide" }, h("summary", null, "Étapes de la recette d'origine (" + conv.etapes.length + ")"),
+          h("ol", null, conv.etapes.map(function (e) { return h("li", null, e); })),
+          h("p", { class: "note" }, "Cooketmoi réécrit les étapes pour le Cookeo. Celles-ci restent visibles dans la recette, pour comparer.")) : null,
+        h("label", { class: "choix" },
+          h("input", { type: "checkbox", checked: !!conv.compare, onchange: function () { maj(function () { conv.compare = !conv.compare; }); } }),
+          h("div", { class: "txt" }, h("div", { class: "nom" }, "J'ai comparé chaque ligne avec ma recette"), h("div", { class: "info" }, "Obligatoire : c'est la double vérification."))),
+        manque.length ? h("p", { class: "alerte-txt", style: "margin:0" }, "Il manque : " + manque.join(", ") + ".") : null),
+      h("div", { class: "pied" },
+        h("button", { class: "btn", type: "button", "aria-disabled": bloque ? "true" : null, onclick: function () {
+          if (bloque) { toast(nbDoutes ? "Corrige d'abord les lignes en rouge" : manque.length ? "Il manque : " + manque[0] : conv.famille === "autre" ? "Ce plat n'est pas encore pris en charge" : "Coche « J'ai comparé chaque ligne »"); return; }
+          var r = V.construire({ titre: conv.titre.trim(), portions: conv.portions, ingredients: actives, etapes: conv.etapes || [], texte: conv.texte }, conv.famille);
+          carnet.mes = carnet.mes.filter(function (x) { return x.id !== r.id; });
+          carnet.mes.unshift(r);
+          fiche(r.id).fav = true;
+          sauver(); oublierBrouillon();
+          toast("Convertie et gardée dans le carnet ✓");
+          aller("#/recette/" + encodeURIComponent(r.id));
+        } }, "Convertir pour mon Cookeo"))));
+  }
+
+  // ---------- Lecture d'une photo, sur le téléphone (Tesseract, sans internet après la 1re fois) ----------
+
+  function chargerScript(src) {
+    return new Promise(function (ok, ko) {
+      if (window.Tesseract) return ok();
+      var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s);
+    });
+  }
+
+  function imageVersCanvas(fichier) {
+    return new Promise(function (ok, ko) {
+      var url = URL.createObjectURL(fichier), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, 2200 / Math.max(img.width, img.height));
+        var c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ko(new Error("image")); };
+      img.src = url;
+    });
+  }
+
+  // Deuxième version de l'image, en noir et blanc contrasté (seuil d'Otsu), pour une lecture indépendante.
+  function noirEtBlanc(src) {
+    var c = document.createElement("canvas"); c.width = src.width; c.height = src.height;
+    var x = c.getContext("2d"); x.drawImage(src, 0, 0);
+    var d = x.getImageData(0, 0, c.width, c.height), p = d.data, hist = new Array(256).fill(0), n = p.length / 4;
+    for (var i = 0; i < p.length; i += 4) { var g = Math.round(0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]); p[i] = g; hist[g]++; }
+    var somme = 0; for (var t = 0; t < 256; t++) somme += t * hist[t];
+    var sB = 0, wB = 0, max = 0, seuil = 128;
+    for (t = 0; t < 256; t++) {
+      wB += hist[t]; if (!wB) continue; var wF = n - wB; if (!wF) break;
+      sB += t * hist[t]; var mB = sB / wB, mF = (somme - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF);
+      if (v > max) { max = v; seuil = t; }
+    }
+    for (i = 0; i < p.length; i += 4) { var b = p[i] > seuil ? 255 : 0; p[i] = p[i + 1] = p[i + 2] = b; }
+    x.putImageData(d, 0, 0);
+    return c;
+  }
+
+  function lignesOCR(data) {
+    var res = [];
+    (data.blocks || []).forEach(function (b) { (b.paragraphs || []).forEach(function (pa) { (pa.lines || []).forEach(function (l) {
+      res.push({ texte: l.text.replace(/\s+$/, ""), mots: (l.words || []).map(function (w) { return { t: w.text, c: w.confidence }; }) });
+    }); }); });
+    if (!res.length && data.text) data.text.split("\n").forEach(function (t) { if (t.trim()) res.push({ texte: t, mots: [] }); });
+    return res;
+  }
+
+  function ressemblance(a, b) {
+    function paires(s) { s = V.sa(s).replace(/\s+/g, ""); var r = {}; for (var i = 0; i < s.length - 1; i++) { var k = s.substr(i, 2); r[k] = (r[k] || 0) + 1; } return r; }
+    var A = paires(a), B = paires(b), na = 0, nb = 0, inter = 0;
+    Object.keys(A).forEach(function (k) { na += A[k]; if (B[k]) inter += Math.min(A[k], B[k]); });
+    Object.keys(B).forEach(function (k) { nb += B[k]; });
+    return na + nb ? 2 * inter / (na + nb) : 0;
+  }
+
+  function chiffres(s) { return (s.match(/[\d½¼¾]+/g) || []).join(" "); }
+
+  function lirePhoto(fichier, progres) {
+    var base = new URL("ocr/", location.href).href;
+    var etape = "première lecture";
+    var worker, canvas, A;
+    progres("Chargement de l'outil de lecture… (la première fois seulement, environ 5 Mo)");
+    return chargerScript(base + "tesseract.min.js").then(function () {
+      return window.Tesseract.createWorker("fra", 1, {
+        workerPath: base + "worker.min.js", corePath: base + "tesseract-core-lstm.wasm.js", langPath: base.replace(/\/$/, ""), gzip: true,
+        logger: function (m) { if (m.status === "recognizing text") progres("Lecture de la photo (" + etape + ")… " + Math.round(m.progress * 100) + " %"); }
+      });
+    }).then(function (w) { worker = w; return imageVersCanvas(fichier); })
+      .then(function (c) { canvas = c; return worker.recognize(c, {}, { blocks: true, text: true }); })
+      .then(function (r) { A = lignesOCR(r.data); etape = "deuxième lecture"; return worker.recognize(noirEtBlanc(canvas), {}, { blocks: true, text: true }); })
+      .then(function (r) {
+        var B = lignesOCR(r.data);
+        worker.terminate();
+        var ecarts = {}, douteux = {};
+        A.forEach(function (l) {
+          var cle = V.nettoyer(l.texte);
+          if (!cle || !/\d|[½¼¾]/.test(l.texte + " ")) {
+            if (cle && l.mots.some(function (w) { return w.c < 60; }) && /^(un|une|deux|trois)\b/i.test(cle)) douteux[cle] = 1;
+            return;
+          }
+          var meilleur = null, m = 0;
+          B.forEach(function (b) { var s = ressemblance(l.texte, b.texte); if (s > m) { m = s; meilleur = b; } });
+          if (meilleur && m >= 0.5 && chiffres(meilleur.texte) !== chiffres(l.texte)) ecarts[cle] = V.nettoyer(meilleur.texte);
+          else if (l.mots.some(function (w) { return /\d/.test(w.t) && w.c < 75; })) douteux[cle] = 1;
+        });
+        canvas.width = canvas.height = 0; // l'image n'est pas gardée
+        return { texte: A.map(function (l) { return l.texte; }).join("\n"), ecarts: ecarts, douteux: douteux };
+      })
+      .catch(function (e) { if (worker) worker.terminate(); throw e; });
+  }
+
+  // ---------- Sauvegarde du carnet ----------
+
+  function exporterCarnet() {
+    var donnees = JSON.stringify({ appli: "Cooketmoi", version: 1, date: new Date().toISOString(), modele: lire("cooketmoi.modele"), carnet: carnet }, null, 1);
+    var nom = "cooketmoi-sauvegarde-" + new Date().toISOString().slice(0, 10) + ".json";
+    var fichier = new Blob([donnees], { type: "application/json" });
+    if (navigator.canShare && window.File && navigator.canShare({ files: [new File([fichier], nom)] })) {
+      navigator.share({ files: [new File([fichier], nom, { type: "application/json" })], title: "Sauvegarde Cooketmoi" }).catch(function () {});
+      return;
+    }
+    var a = h("a", { href: URL.createObjectURL(fichier), download: nom });
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast("Sauvegarde téléchargée ✓");
+  }
+
+  function importerCarnet(input) {
+    var f = input.files && input.files[0];
+    input.value = "";
+    if (!f) return;
+    f.text().then(function (t) {
+      var d = JSON.parse(t);
+      if (!d || d.appli !== "Cooketmoi" || !d.carnet) throw new Error("format");
+      if (!confirm("Remplacer le carnet de ce téléphone par la sauvegarde du " + String(d.date || "").slice(0, 10) + " ?")) return;
+      ecrire("cooketmoi.carnet", JSON.stringify(d.carnet));
+      carnet = chargerCarnet();
+      toast("Carnet restauré ✓");
+      router();
+    }).catch(function () { toast("Ce fichier n'est pas une sauvegarde Cooketmoi"); });
+  }
+
   // ---------- Navigation ----------
 
   function trouver(id) {
-    for (var i = 0; i < RECETTES.length; i++) if (RECETTES[i].id === id) return RECETTES[i];
+    var l = toutes();
+    for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i];
     return null;
   }
 
@@ -374,6 +1009,10 @@
     if (morceaux[0] === "recette") return ecranRecette(morceaux[1]);
     if (morceaux[0] === "cuisine") return ecranCuisine(morceaux[1], parseInt(morceaux[2] || "0", 10));
     if (morceaux[0] === "reglages") return ecranReglages();
+    if (morceaux[0] === "carnet") return ecranCarnet();
+    if (morceaux[0] === "courses") return ecranCourses();
+    if (morceaux[0] === "convertir") return morceaux[1] === "verifier" ? ecranVerifier() : ecranConvertir();
+    if (morceaux[0] === "reussi") return ecranReussi(morceaux[1]);
     ecranAccueil();
   }
 
@@ -390,7 +1029,7 @@
   // ---------- Mises à jour (même fonctionnement que les autres applis) ----------
 
   // Version de l'appli : à changer à chaque mise à jour, avec la même valeur dans version.json.
-  var APPV = "2026-12-09.1";
+  var APPV = "2026-12-09.2";
   var SWR = null;
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js?v=" + APPV).then(function (r) { SWR = r; }).catch(function () { /* hors ligne indisponible */ });
@@ -405,7 +1044,7 @@
 
   function occupe() {
     var actif = (document.activeElement || {}).tagName;
-    return !!minuteur || /^#\/cuisine\//.test(location.hash) || actif === "INPUT" ||
+    return !!minuteur || /^#\/(cuisine|convertir|reussi)/.test(location.hash) || actif === "INPUT" || actif === "TEXTAREA" ||
       document.getElementById("ins").classList.contains("on");
   }
 
@@ -530,6 +1169,11 @@
         h("section", { class: "carte reglage" }, h("h2", { style: "margin:0" }, "Mon Cookeo"),
           h("p", { class: "note", style: "margin:0" }, m.nom + " · " + String(m.utile).replace(".", ",") + " L utiles"),
           h("a", { class: "btn clair", href: "#/modele" }, "Changer de modèle")),
+        h("section", { class: "carte reglage" }, h("h2", { style: "margin:0" }, "Sauvegarde du carnet"),
+          h("p", { class: "note", style: "margin:0" }, "Le carnet (recettes converties, notes, votes, courses) est gardé sur ce téléphone. Fais une sauvegarde de temps en temps, ou pour le copier sur un autre téléphone."),
+          h("button", { class: "btn clair", type: "button", onclick: exporterCarnet }, "Enregistrer une sauvegarde"),
+          h("button", { class: "btn clair", type: "button", onclick: function () { document.getElementById("restaurer").click(); } }, "Restaurer une sauvegarde"),
+          h("input", { id: "restaurer", type: "file", accept: "application/json,.json", style: "display:none", onchange: function (e) { importerCarnet(e.target); } })),
         h("section", { class: "carte reglage" }, h("h2", { style: "margin:0" }, "Installer"),
           installee() ? h("p", { class: "note", style: "margin:0" }, "Cooketmoi est déjà installée sur ton écran d'accueil ✅")
                       : h("button", { class: "btn clair", type: "button", onclick: function () { montrerInstallation(true); } }, "Comment installer Cooketmoi")),
