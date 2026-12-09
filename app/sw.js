@@ -1,27 +1,28 @@
-/* Cooketmoi : garde l'appli et les recettes sur le téléphone pour qu'elles marchent sans internet.
-   Changer VERSION à chaque mise à jour des fichiers. */
-var VERSION = "cooketmoi-v1-2026-12-08";
-var FICHIERS = ["./", "index.html", "app.css", "app.js", "controles.js", "recettes.json",
-  "manifest.webmanifest", "icone.svg", "icone-192.png", "icone-512.png"];
+// Service worker de Cooketmoi : marche hors ligne, prend la dernière version dès qu'il y a du réseau.
+// Même fonctionnement que les autres applis (Céline, Payement…) : la version vient de app.js (APPV).
+const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
+const CACHE = 'cooketmoi-' + VERSION;
+const FILES = ['./', './index.html', './app.css', './app.js', './controles.js', './recettes.json',
+  './manifest.webmanifest', './icone.svg', './icone-192.png', './icone-512.png'];
 
-self.addEventListener("install", function (e) {
-  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FICHIERS); }).then(function () { return self.skipWaiting(); }));
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
-self.addEventListener("activate", function (e) {
-  e.waitUntil(caches.keys().then(function (cles) {
-    return Promise.all(cles.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
-  }).then(function () { return self.clients.claim(); }));
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k.startsWith('cooketmoi-') && k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
 
-// Réseau d'abord (pour recevoir les mises à jour), sinon la copie gardée sur le téléphone.
-self.addEventListener("fetch", function (e) {
-  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(function (rep) {
-    var copie = rep.clone();
-    caches.open(VERSION).then(function (c) { c.put(e.request, copie); });
-    return rep;
-  }).catch(function () {
-    return caches.match(e.request, { ignoreSearch: true }).then(function (r) { return r || caches.match("index.html"); });
-  }));
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => {
+    if (r.ok && !new URL(req.url).search) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+    return r;
+  }).catch(() => caches.match(req, { ignoreSearch: true }).then(r =>
+    r || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()))));
 });

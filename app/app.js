@@ -39,6 +39,7 @@
     loupe: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B6B72" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
     cuve: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     chrono: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>',
+    reglages: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     croix: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
   };
 
@@ -168,10 +169,12 @@
     afficher(h("div", { class: "ecran" },
       h("div", { class: "tete" },
         h("div", { class: "ligne" }, marque(),
-          h("a", { class: "pastille", href: "#/modele", "aria-label": "Mon modèle : " + m.nom + ". Changer de modèle" }, icone("cuve"), m.nom.replace("Cookeo ", ""))),
+          h("div", { style: "display:flex;gap:8px" },
+            h("a", { class: "pastille", href: "#/modele", "aria-label": "Mon modèle : " + m.nom + ". Changer de modèle" }, icone("cuve"), m.nom.replace("Cookeo ", "")),
+            h("a", { class: "rond", href: "#/reglages", "aria-label": "Réglages" }, icone("reglages")))),
         h("div", { class: "cadran", "aria-hidden": "true" }, h("div", null, h("b", null, String(RECETTES.length)), h("small", null, "recettes", h("br"), "vérifiées"))),
         h("label", { class: "recherche" }, icone("loupe"), champ)),
-      puces, liste));
+      bandeauInstallation(), puces, liste));
   }
 
   // ---------- Écran : recette ----------
@@ -370,6 +373,7 @@
     if (!modeleChoisi() || morceaux[0] === "modele") return ecranModele();
     if (morceaux[0] === "recette") return ecranRecette(morceaux[1]);
     if (morceaux[0] === "cuisine") return ecranCuisine(morceaux[1], parseInt(morceaux[2] || "0", 10));
+    if (morceaux[0] === "reglages") return ecranReglages();
     ecranAccueil();
   }
 
@@ -383,7 +387,158 @@
         h("div", { class: "corps" }, h("p", null, "Vérifie ta connexion pour la première ouverture, puis recharge la page. Ensuite, l'appli marche sans internet."))));
     });
 
+  // ---------- Mises à jour (même fonctionnement que les autres applis) ----------
+
+  // Version de l'appli : à changer à chaque mise à jour, avec la même valeur dans version.json.
+  var APPV = "2026-12-09.1";
+  var SWR = null;
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
-    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () { /* hors ligne indisponible */ }); });
+    navigator.serviceWorker.register("sw.js?v=" + APPV).then(function (r) { SWR = r; }).catch(function () { /* hors ligne indisponible */ });
   }
+
+  var tt;
+  function toast(m) {
+    var e = document.getElementById("toast");
+    e.textContent = m; e.classList.add("on");
+    clearTimeout(tt); tt = setTimeout(function () { e.classList.remove("on"); }, 2400);
+  }
+
+  function occupe() {
+    var actif = (document.activeElement || {}).tagName;
+    return !!minuteur || /^#\/cuisine\//.test(location.hash) || actif === "INPUT" ||
+      document.getElementById("ins").classList.contains("on");
+  }
+
+  // Nouvelle version publiée ? Mise à jour automatique, sauf en pleine cuisson ; sinon le bandeau s'affiche.
+  function chkV(manuel) {
+    if (SWR) SWR.update().catch(function () {});
+    fetch("version.json?" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.v || j.v === APPV) { if (manuel) toast("Cooketmoi est à jour ✓"); return; }
+      var essaye = lire("cooketmoi.auto") || "";
+      if (essaye !== j.v && !occupe()) {
+        ecrire("cooketmoi.auto", j.v); // une seule tentative par version, pour ne jamais boucler
+        (SWR ? SWR.update().catch(function () {}) : Promise.resolve()).then(function () { location.reload(); });
+        return;
+      }
+      document.getElementById("updn").textContent = j.notes || "";
+      document.getElementById("upd").classList.add("on");
+    }).catch(function () { if (manuel) toast("Pas de connexion"); });
+  }
+
+  document.getElementById("updbtn").addEventListener("click", function () {
+    (SWR ? SWR.update().catch(function () {}) : Promise.resolve()).then(function () { location.reload(); });
+  });
+  (function () {
+    var ancienne = lire("cooketmoi.v");
+    ecrire("cooketmoi.v", APPV);
+    if (ancienne && ancienne !== APPV) setTimeout(function () { toast("Cooketmoi a été mise à jour ✨"); }, 600);
+  })();
+  chkV();
+  setInterval(chkV, 30 * 60000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) chkV(); });
+
+  // ---------- Installation sur l'écran d'accueil ----------
+
+  var UA = navigator.userAgent;
+  var dp = null; // invitation d'installation de Chrome
+  var estIOS = /iphone|ipad|ipod/i.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var estAndroid = /Android/i.test(UA);
+  function dansUneAppli() { return /; wv\)|FBAN|FBAV|FB_IAB|Messenger|Instagram|WhatsApp|Snapchat|musical_ly|TikTok|Line\/|GSA\/|LinkedInApp|Twitter/.test(UA); }
+  function nomAppli() { return /WhatsApp/.test(UA) ? "WhatsApp" : /Messenger|FBAN|FBAV|FB_IAB/.test(UA) ? "Messenger / Facebook" : /Instagram/.test(UA) ? "Instagram" : /Snapchat/.test(UA) ? "Snapchat" : "une autre application"; }
+  function iosAutre() { return estIOS && /CriOS|FxiOS|EdgiOS|OPiOS/.test(UA); }
+  function installee() { return matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true; }
+  function adresse() { return location.origin + location.pathname; }
+
+  function copierLien() {
+    var u = adresse();
+    (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast("Lien copié ✓"); })
+      .catch(function () { window.prompt("Copie ce lien :", u); });
+  }
+  function ouvrirSafari() { location.href = "x-safari-" + adresse(); setTimeout(function () { toast("Si rien ne s'ouvre : suis les étapes ci-dessous"); }, 1500); }
+  function ouvrirChrome() {
+    var u = adresse();
+    location.href = "intent://" + u.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(u) + ";end";
+  }
+  function etape(n, enfants) { return h("div", { class: "st" }, h("span", { class: "num" }, String(n)), h("div", null, enfants)); }
+
+  function contenuInstallation() {
+    if (dansUneAppli() && estIOS) return [h("h2", null, "Encore une petite étape"),
+      h("p", null, "Le lien s'est ouvert dans ", h("b", null, nomAppli()), ". Pour installer Cooketmoi, il faut l'ouvrir dans ", h("b", null, "Safari"), "."),
+      h("button", { class: "btn", type: "button", onclick: ouvrirSafari }, "Ouvrir dans Safari"),
+      etape(1, ["Touche ", h("b", null, "⋯"), " ou le bouton Partager"]), etape(2, ["Choisis ", h("b", null, "« Ouvrir dans Safari »")]),
+      h("button", { class: "btn clair", type: "button", onclick: copierLien }, "Copier le lien")];
+    if (dansUneAppli() && estAndroid) return [h("h2", null, "Encore une petite étape"),
+      h("p", null, "Le lien s'est ouvert dans ", h("b", null, nomAppli()), ". Pour installer Cooketmoi, il faut l'ouvrir dans ", h("b", null, "Chrome"), "."),
+      h("button", { class: "btn", type: "button", onclick: ouvrirChrome }, "Ouvrir dans Chrome"),
+      etape(1, ["Sinon : touche ", h("b", null, "⋮"), " en haut à droite"]), etape(2, ["Choisis ", h("b", null, "« Ouvrir dans Chrome »")])];
+    if (dp) return [h("h2", null, "Installe Cooketmoi"),
+      h("p", null, "Elle sera sur ton écran d'accueil, comme une vraie application, et marchera même sans internet."),
+      h("button", { class: "btn", type: "button", onclick: installer }, "Installer")];
+    if (estIOS) return [h("h2", null, "Installe Cooketmoi"),
+      h("p", null, "3 petites étapes et elle sera sur ton écran d'accueil, comme une vraie application :"),
+      etape(1, iosAutre() ? ["Touche le bouton ", h("b", null, "Partager"), " dans la barre d'adresse"] : ["Touche le bouton ", h("b", null, "Partager"), " en bas de l'écran"]),
+      etape(2, ["Fais défiler et touche ", h("b", null, "« Sur l'écran d'accueil »")]),
+      etape(3, ["Touche ", h("b", null, "« Ajouter »"), " en haut à droite"])];
+    if (estAndroid) return [h("h2", null, "Installe Cooketmoi"),
+      etape(1, ["Touche ", h("b", null, "⋮"), " en haut à droite de Chrome"]),
+      etape(2, ["Choisis ", h("b", null, "« Installer l'application »"), " ou ", h("b", null, "« Ajouter à l'écran d'accueil »")]),
+      h("button", { class: "btn clair", type: "button", onclick: ouvrirChrome }, "Pas dans le menu ? Ouvrir dans Chrome")];
+    return [h("h2", null, "Cooketmoi"), h("p", null, "Ouvre ce lien sur ton téléphone pour installer Cooketmoi."),
+      h("button", { class: "btn clair", type: "button", onclick: copierLien }, "Copier le lien")];
+  }
+
+  function montrerInstallation(force) {
+    if (installee()) return;
+    if (!force && Date.now() - (+lire("cooketmoi.ins") || 0) < 864e5) return;
+    var c = document.getElementById("insc");
+    c.replaceChildren.apply(c, contenuInstallation());
+    document.getElementById("ins").classList.add("on");
+  }
+  function cacherInstallation() { document.getElementById("ins").classList.remove("on"); }
+  document.getElementById("insplustard").addEventListener("click", function () { ecrire("cooketmoi.ins", String(Date.now())); cacherInstallation(); });
+
+  function installer() {
+    if (!dp) return;
+    dp.prompt();
+    dp.userChoice.then(function (c) { if (c && c.outcome === "accepted") cacherInstallation(); })
+      .finally(function () { dp = null; router(); });
+  }
+
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault(); dp = e;
+    if (document.getElementById("ins").classList.contains("on")) montrerInstallation(true);
+  });
+  window.addEventListener("appinstalled", function () { dp = null; cacherInstallation(); toast("Cooketmoi est installée 🎉"); router(); });
+
+  function bandeauInstallation() {
+    if (installee() || lire("cooketmoi.sansbandeau")) return null;
+    return h("div", { class: "bandeau", role: "button", tabindex: "0", onclick: function () { montrerInstallation(true); },
+        onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); montrerInstallation(true); } } },
+      h("div", { style: "flex:1" }, h("b", null, "Installe Cooketmoi"), h("small", null, "Sur ton écran d'accueil, même sans internet")),
+      h("button", { class: "x", type: "button", "aria-label": "Ne plus afficher", onclick: function (e) { e.stopPropagation(); ecrire("cooketmoi.sansbandeau", "1"); router(); } }, "✕"));
+  }
+
+  // ---------- Écran : réglages ----------
+
+  function ecranReglages() {
+    var m = modeleChoisi();
+    afficher(h("div", { class: "ecran" },
+      h("div", { class: "tete" },
+        h("div", { class: "ligne" }, h("a", { class: "rond", href: "#/", "aria-label": "Retour aux recettes" }, icone("retour")), marque()),
+        h("h1", null, "Réglages")),
+      h("div", { class: "corps" },
+        h("section", { class: "carte reglage" }, h("h2", { style: "margin:0" }, "Mon Cookeo"),
+          h("p", { class: "note", style: "margin:0" }, m.nom + " · " + String(m.utile).replace(".", ",") + " L utiles"),
+          h("a", { class: "btn clair", href: "#/modele" }, "Changer de modèle")),
+        h("section", { class: "carte reglage" }, h("h2", { style: "margin:0" }, "Installer"),
+          installee() ? h("p", { class: "note", style: "margin:0" }, "Cooketmoi est déjà installée sur ton écran d'accueil ✅")
+                      : h("button", { class: "btn clair", type: "button", onclick: function () { montrerInstallation(true); } }, "Comment installer Cooketmoi")),
+        h("section", { class: "carte reglage" }, h("h2", { style: "margin:0" }, "Mise à jour"),
+          h("button", { class: "btn clair", type: "button", onclick: function () { chkV(true); } }, "Vérifier les mises à jour"),
+          h("p", { class: "note", style: "margin:0" }, "Cooketmoi se met à jour toute seule dès qu'une nouvelle version est publiée.")),
+        h("p", { class: "note", style: "text-align:center;margin:8px 0 24px" }, "Cooketmoi · version " + APPV))));
+  }
+
+  // Première ouverture : proposer l'installation après le choix du modèle.
+  setTimeout(function () { if (modeleChoisi() && !/^#\/(cuisine|modele)/.test(location.hash)) montrerInstallation(false); }, 2500);
 })();
