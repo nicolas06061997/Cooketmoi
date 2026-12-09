@@ -794,19 +794,29 @@
     zone.addEventListener("input", function () { conv.texte = zone.value; if (!zone.value.trim()) { conv.ecarts = {}; conv.douteux = {}; conv.photo = false; } sauverBrouillon(); });
     var etat = h("div", { class: "lecture", role: "status", "aria-live": "polite" });
     var photo = h("input", { type: "file", accept: "image/*", capture: "environment", style: "display:none", onchange: function () { lireImage(photo); } });
-    var galerie = h("input", { type: "file", accept: "image/*", style: "display:none", onchange: function () { lireImage(galerie); } });
+    var galerie = h("input", { type: "file", accept: "image/*", multiple: true, style: "display:none", onchange: function () { lireImage(galerie); } });
+    var ajout = false; // true : la photo s'ajoute à la suite du texte déjà lu (recette sur plusieurs captures)
 
     function lireImage(input) {
-      var f = input.files && input.files[0];
+      // Dans l'ordre où les captures ont été prises.
+      var fs = Array.prototype.slice.call(input.files || []).sort(function (a, b) { return (a.lastModified || 0) - (b.lastModified || 0); });
       input.value = "";
-      if (!f) return;
+      if (!fs.length) return;
       etat.textContent = "Préparation de la lecture…";
       etat.className = "lecture on";
-      lirePhoto(f, function (t) { etat.textContent = t; }).then(function (res) {
-        conv.texte = res.texte; conv.ecarts = res.ecarts; conv.douteux = res.douteux; conv.photo = true; sauverBrouillon();
-        zone.value = res.texte;
-        var n = Object.keys(res.ecarts).length + Object.keys(res.douteux).length;
-        etat.textContent = "Photo lue ✓ " + (n ? n + " ligne" + (n > 1 ? "s" : "") + " à vérifier. " : "") + "Relis le texte, corrige si besoin, puis touche « Lire la recette ».";
+      var aLaSuite = ajout && zone.value.trim();
+      lirePhoto(fs, function (t) { etat.textContent = t; }).then(function (res) {
+        if (!res.texte.trim()) { etat.textContent = "Aucun texte trouvé sur cette image. Essaie une capture plus nette, ou colle le texte."; return; }
+        if (aLaSuite) {
+          conv.texte = recoller(zone.value, res.texte);
+          Object.keys(res.ecarts).forEach(function (k) { conv.ecarts[k] = res.ecarts[k]; });
+          Object.keys(res.douteux).forEach(function (k) { conv.douteux[k] = res.douteux[k]; });
+        } else { conv.texte = res.texte; conv.ecarts = res.ecarts; conv.douteux = res.douteux; }
+        conv.photo = true; sauverBrouillon();
+        ecranConvertir();
+        var e2 = document.querySelector(".lecture");
+        var n = Object.keys(conv.ecarts).length + Object.keys(conv.douteux).length;
+        if (e2) { e2.className = "lecture on"; e2.textContent = (fs.length > 1 ? fs.length + " photos lues ✓ " : "Photo lue ✓ ") + (n ? n + " ligne" + (n > 1 ? "s" : "") + " à vérifier. " : "") + "La recette continue sur une autre capture ? Touche « Ajouter la suite ». Sinon, touche « Lire la recette »."; }
       }).catch(function () {
         etat.textContent = "La photo n'a pas pu être lue. Vérifie ta connexion pour la première utilisation, ou colle le texte.";
       });
@@ -832,8 +842,10 @@
         h("p", { class: "soustitre" }, "Une recette normale devient une recette pour ton " + modeleChoisi().nom + ", vérifiée, avec sa liste de courses.")),
       h("div", { class: "corps" },
         h("div", { class: "nav2" },
-          h("button", { class: "btn", type: "button", onclick: function () { photo.click(); } }, "📷 Photo"),
-          h("button", { class: "btn second", type: "button", onclick: function () { galerie.click(); } }, "🖼️ Capture")),
+          h("button", { class: "btn", type: "button", onclick: function () { ajout = false; photo.click(); } }, "📷 Photo"),
+          h("button", { class: "btn second", type: "button", onclick: function () { ajout = false; galerie.click(); } }, "🖼️ Captures")),
+        conv.photo && conv.texte ? h("button", { class: "btn clair", type: "button", onclick: function () { ajout = true; galerie.click(); } }, "➕ Ajouter la suite (autre capture ou photo)") : null,
+        h("p", { class: "note", style: "margin:0" }, "Recette sur plusieurs captures ? Choisis-les toutes d'un coup, dans l'ordre, ou ajoute-les une par une."),
         photo, galerie, etat,
         h("p", { class: "note", style: "margin:0" }, "🔒 La photo est lue sur ton téléphone : elle n'est envoyée nulle part et n'est pas gardée."),
         h("label", { class: "etiquette" }, "Ou colle le texte de la recette"),
@@ -995,7 +1007,9 @@
     return new Promise(function (ok, ko) {
       var url = URL.createObjectURL(fichier), img = new Image();
       img.onload = function () {
-        var k = Math.min(1, 2200 / Math.max(img.width, img.height));
+        // Largeur réglée entre 1200 et 1800 px : une petite capture est agrandie, une grande réduite ; la hauteur suit.
+        var k = img.width < 1200 ? Math.min(2, 1200 / img.width) : Math.min(1, 1800 / img.width);
+        if (img.height * k > 30000) k = 30000 / img.height;
         var c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url); ok(c);
@@ -1026,8 +1040,12 @@
   function lignesOCR(data) {
     var res = [];
     (data.blocks || []).forEach(function (b) { (b.paragraphs || []).forEach(function (pa) { (pa.lines || []).forEach(function (l) {
-      res.push({ texte: l.text.replace(/\s+$/, ""), mots: (l.words || []).map(function (w) { return { t: w.text, c: w.confidence }; }) });
+      res.push({ texte: l.text.replace(/\s+$/, ""), mots: (l.words || []).map(function (w) {
+        var b = w.bbox || {};
+        return { t: w.text, c: w.confidence, x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 };
+      }) });
     }); }); });
+    res = V.grille(res); // ingrédients rangés en grille ou alignés à droite : recollés case par case
     if (!res.length && data.text) data.text.split("\n").forEach(function (t) { if (t.trim()) res.push({ texte: t, mots: [] }); });
     return res;
   }
@@ -1042,25 +1060,46 @@
 
   function chiffres(s) { return (s.match(/[\d½¼¾]+/g) || []).join(" "); }
 
-  function lirePhoto(fichier, progres) {
+  // Découpe une image très haute (capture d'écran « défilante ») en bandes, coupées sur une ligne vide,
+  // pour que le texte garde une taille lisible.
+  function bandes(c) {
+    var H = 1800, res = [], y = 0, x = c.getContext("2d");
+    while (y < c.height) {
+      var fin = Math.min(c.height, y + H);
+      if (fin < c.height) {
+        var zone = x.getImageData(0, fin - 250, c.width, 250).data, meilleur = fin, mini = Infinity;
+        for (var r = 0; r < 250; r++) {
+          var s1 = 0, s2 = 0, n = 0;
+          for (var cx = 0; cx < c.width; cx += 3) { var i = (r * c.width + cx) * 4, g = zone[i] + zone[i + 1] + zone[i + 2]; s1 += g; s2 += g * g; n++; }
+          var v = s2 / n - (s1 / n) * (s1 / n);
+          if (v <= mini) { mini = v; meilleur = fin - 250 + r; }
+        }
+        fin = meilleur;
+      }
+      var b = document.createElement("canvas"); b.width = c.width; b.height = fin - y;
+      b.getContext("2d").drawImage(c, 0, y, c.width, fin - y, 0, 0, c.width, fin - y);
+      res.push(b); y = fin;
+    }
+    return res;
+  }
+
+  /* Lit une ou plusieurs photos (dans l'ordre), deux fois chacune : image d'origine et noir et blanc. */
+  function lirePhoto(fichiers, progres) {
+    if (!fichiers.length) fichiers = [fichiers];
     var base = new URL("ocr/", location.href).href;
-    var etape = "première lecture";
-    var worker, canvas, A;
+    var etape = "", worker, toutes = [], ecarts = {}, douteux = {}, parImage = [];
     progres("Chargement de l'outil de lecture… (la première fois seulement, environ 5 Mo)");
-    return chargerScript(base + "tesseract.min.js").then(function () {
-      return window.Tesseract.createWorker("fra", 1, {
-        workerPath: base + "worker.min.js", corePath: base + "tesseract-core-lstm.wasm.js", langPath: base.replace(/\/$/, ""), gzip: true,
-        logger: function (m) { if (m.status === "recognizing text") progres("Lecture de la photo (" + etape + ")… " + Math.round(m.progress * 100) + " %"); }
-      });
-    }).then(function (w) { worker = w; return imageVersCanvas(fichier); })
-      .then(function (c) { canvas = c; return worker.recognize(c, {}, { blocks: true, text: true }); })
-      .then(function (r) { A = lignesOCR(r.data); etape = "deuxième lecture"; return worker.recognize(noirEtBlanc(canvas), {}, { blocks: true, text: true }); })
-      .then(function (r) {
+    function lireBande(c) {
+      var A;
+      etape = "première lecture";
+      return worker.recognize(c, {}, { blocks: true, text: true }).then(function (r) {
+        A = lignesOCR(r.data); etape = "deuxième lecture";
+        return worker.recognize(noirEtBlanc(c), {}, { blocks: true, text: true });
+      }).then(function (r) {
         var B = lignesOCR(r.data);
-        worker.terminate();
-        var ecarts = {}, douteux = {};
         A.forEach(function (l) {
           var cle = V.nettoyer(l.texte);
+          toutes.push(l.texte);
           if (!cle || !/\d|[½¼¾]/.test(l.texte + " ")) {
             if (cle && l.mots.some(function (w) { return w.c < 60; }) && /^(un|une|deux|trois)\b/i.test(cle)) douteux[cle] = 1;
             return;
@@ -1070,10 +1109,42 @@
           if (meilleur && m >= 0.5 && chiffres(meilleur.texte) !== chiffres(l.texte)) ecarts[cle] = V.nettoyer(meilleur.texte);
           else if (l.mots.some(function (w) { return /\d/.test(w.t) && w.c < 75; })) douteux[cle] = 1;
         });
-        canvas.width = canvas.height = 0; // l'image n'est pas gardée
-        return { texte: A.map(function (l) { return l.texte; }).join("\n"), ecarts: ecarts, douteux: douteux };
-      })
-      .catch(function (e) { if (worker) worker.terminate(); throw e; });
+        c.width = c.height = 0; // l'image n'est pas gardée
+      });
+    }
+    return chargerScript(base + "tesseract.min.js").then(function () {
+      return window.Tesseract.createWorker("fra", 1, {
+        workerPath: base + "worker.min.js", corePath: base + "tesseract-core-lstm.wasm.js", langPath: base.replace(/\/$/, ""), gzip: true,
+        logger: function (m) { if (m.status === "recognizing text") progres("Lecture" + (fichiers.length > 1 ? " de la photo " + (num + 1) + " sur " + fichiers.length : " de la photo") + " (" + etape + ")… " + Math.round(m.progress * 100) + " %"); }
+      });
+    }).then(function (w) {
+      worker = w;
+      var suite = Promise.resolve();
+      Array.prototype.forEach.call(fichiers, function (f, i) {
+        suite = suite.then(function () { num = i; return imageVersCanvas(f); }).then(function (c) {
+          var bs = bandes(c), s2 = Promise.resolve();
+          bs.forEach(function (b) { s2 = s2.then(function () { return lireBande(b); }); });
+          return s2.then(function () { c.width = c.height = 0; parImage.push(toutes.join("\n")); toutes = []; });
+        });
+      });
+      return suite;
+    }).then(function () {
+      worker.terminate();
+      return { texte: parImage.reduce(function (a, b) { return a ? recoller(a, b) : b; }, ""), ecarts: ecarts, douteux: douteux };
+    }).catch(function (e) { if (worker) worker.terminate(); throw e; });
+  }
+  var num = 0;
+
+  // Deux captures qui se chevauchent : les lignes répétées en bas de l'une et en haut de l'autre ne sont gardées qu'une fois.
+  function recoller(a, b) {
+    var A = String(a).replace(/\s+$/, "").split("\n"), B = String(b).split("\n");
+    var n = V.nettoyer;
+    for (var k = Math.min(25, A.length, B.length); k > 0; k--) {
+      var ok = true;
+      for (var j = 0; j < k; j++) if (n(A[A.length - k + j]) !== n(B[j])) { ok = false; break; }
+      if (ok) return A.concat(B.slice(k)).join("\n");
+    }
+    return A.concat(B).join("\n");
   }
 
   // ---------- Sauvegarde du carnet ----------
@@ -1146,7 +1217,7 @@
   // ---------- Mises à jour (même fonctionnement que les autres applis) ----------
 
   // Version de l'appli : à changer à chaque mise à jour, avec la même valeur dans version.json.
-  var APPV = "2026-12-09.6";
+  var APPV = "2026-12-09.7";
   var SWR = null;
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js?v=" + APPV).then(function (r) { SWR = r; }).catch(function () { /* hors ligne indisponible */ });

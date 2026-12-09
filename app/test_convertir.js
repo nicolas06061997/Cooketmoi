@@ -68,5 +68,18 @@ var tous = [].concat.apply([], liste.map(function (x) { return x.articles; }));
 verifier(!tous.some(function (a) { return /^eau/i.test(a.nom); }), "L'eau ne doit pas être dans les courses");
 verifier(tous.some(function (a) { return a.qte === "1,6 kg"; }), "Bœuf pour 8 : 1,6 kg attendu");
 
+// Grille (quantité au-dessus du nom, 3 par ligne) et liste alignée à droite, d'après la position des mots.
+function L(y, cellules) { var mots = []; cellules.forEach(function (c) { var x = c[0]; c[1].split(" ").forEach(function (t) { mots.push({ t: t, c: 95, x0: x, x1: x + t.length * 20, y0: y, y1: y + 40 }); x += t.length * 20 + 12; }); }); return { texte: mots.map(function (m) { return m.t; }).join(" "), mots: mots }; }
+var g = V.grille([L(0, [[0, "Ingrédients"]]), L(100, [[0, "500 g"], [400, "400 g"], [800, "1"]]), L(145, [[0, "boeuf haché"], [400, "spaghetti"], [800, "oignon"]]),
+  L(240, [[0, "2"], [400, "1 boîte"]]), L(285, [[0, "gousses d'ail"], [400, "tomates"]]), L(330, [[400, "concassées"]]), L(600, [[0, "Préparation"]])]).map(function (l) { return l.texte; });
+verifier(g.join("|") === "Ingrédients|500 g boeuf haché|400 g spaghetti|1 oignon|2 gousses d'ail|1 boîte tomates concassées|Préparation", "Grille mal recollée : " + g.join("|"));
+var d = V.grille([L(0, [[0, "Spaghetti"], [700, "400 g"]]), L(50, [[0, "Huile d'olive"], [700, "2 c. à soupe"]])]).map(function (l) { return l.texte; });
+verifier(d.join("|") === "400 g Spaghetti|2 c. à soupe Huile d'olive", "Liste alignée à droite : " + d.join("|"));
+var t1 = V.grille([L(0, [[0, "Faire revenir l'oignon dans l'huile."]])]).map(function (l) { return l.texte; });
+verifier(t1[0] === "Faire revenir l'oignon dans l'huile.", "Phrase normale modifiée");
+// Quantité sur une ligne, nom sur la suivante (texte collé ou photo)
+var lt = V.lireTexte("Chili\nIngrédients\n500 g\nboeuf haché\n1\noignon\nPréparation\nÉtape 1\nCuire.");
+verifier(lt.ingredients.join("|") === "500 g boeuf haché|1 oignon" && lt.etapes.join("|") === "Cuire.", "Lignes quantité / nom : " + JSON.stringify(lt));
+
 if (erreurs.length) { console.log(erreurs.join("\n")); process.exit(1); }
 console.log("TOUT EST CONFORME");

@@ -279,8 +279,19 @@
     return /^(sel|poivre|sel et poivre|sel, poivre|huile|persil|thym|laurier|bouquet garni)\b/.test(s) || l.length < 40 && !/[.!?]$/.test(l) && !/\b(faire|faites|ajouter|ajoutez|verser|versez|cuire|laisser|mettre|mettez|servir|couper|coupez|eplucher|melanger)\b/.test(s);
   }
 
+  var QTE_SEULE = /^(\d+(?:[.,]\d+)?|[½¼¾]|\d+\/\d+|\d+ [½¼¾])\s*(g|gr|grammes?|kg|mg|cl|ml|dl|l|litres?|c\.? ?a\.? ?(s|c|soupe|cafe)|cuilleres? a (soupe|cafe)|cas|cac|pincees?|boites?|sachets?|pots?|briques?|verres?|tranches?|gousses?|brins?|bottes?|feuilles?|cubes?|tasses?)?\.?$/;
+
   function lireTexte(texte) {
-    var lignes = String(texte || "").split(/\r?\n/).map(nettoyer).filter(function (l) { return l; });
+    var brutes = String(texte || "").split(/\r?\n/).map(nettoyer).filter(function (l) { return l && !/^etape\s*\d+\s*:?$/i.test(sa(l)); });
+    // Sites et applis qui mettent la quantité sur une ligne et l'ingrédient sur la suivante (« 400 g » puis « spaghetti ») :
+    // on recolle les deux lignes, exactement comme elles sont écrites.
+    var lignes = [];
+    for (var k = 0; k < brutes.length; k++) {
+      var suiv = brutes[k + 1];
+      if (suiv && QTE_SEULE.test(sa(brutes[k])) && !/^[\d½¼¾]/.test(suiv) && !TITRE_ING.test(suiv) && !TITRE_ETAPES.test(suiv) && suiv.length < 70 && !/[.!?]$/.test(suiv)) {
+        lignes.push(brutes[k] + " " + suiv); k++;
+      } else lignes.push(brutes[k]);
+    }
     var res = { titre: "", portions: null, ingredients: [], etapes: [], doutes: [] };
     var mode = null, i = 0;
     res.portions = portionsDe(lignes);
@@ -491,6 +502,74 @@
   function fmtL(ml) { return String(Math.round(ml / 100) / 10).replace(".", ",") + " L"; }
   function dedoublonner(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
 
-  var api = { lireLigne: lireLigne, lireTexte: lireTexte, familles: familles, construire: construire, idDe: idDe, sa: sa, nettoyer: function (l) { return nettoyer(l).normalize("NFC"); } };
+  /* ---------- Mise en page en grille (photo ou capture) ----------
+     Beaucoup de sites et d'applis rangent les ingrédients en grille : la quantité au-dessus, le nom en dessous,
+     3 ou 4 ingrédients côte à côte. La lecture ligne par ligne mélange alors les colonnes (« 500 g 400 g 1 »).
+     On reconstitue chaque case avec la position des mots sur l'image, puis on recolle quantité et nom.
+     Même chose pour les listes « nom ........ quantité » alignées à droite.
+     Entrée : [{ mots: [{ t, c, x0, x1, y0, y1 }] }] dans l'ordre de lecture. Sortie : [{ texte, mots }]. */
+  function cases(l) {
+    var ms = l.mots.slice().sort(function (a, b) { return a.x0 - b.x0; });
+    var h = Math.max(1, Math.max.apply(null, ms.map(function (m) { return m.y1 - m.y0; })));
+    var res = [], cur = null;
+    ms.forEach(function (m) {
+      if (cur && m.x0 - cur.x1 <= 1.5 * h) { cur.mots.push(m); cur.x1 = m.x1; cur.y0 = Math.min(cur.y0, m.y0); cur.y1 = Math.max(cur.y1, m.y1); }
+      else { cur = { mots: [m], x0: m.x0, x1: m.x1, y0: m.y0, y1: m.y1 }; res.push(cur); }
+    });
+    res.forEach(function (c) { c.texte = c.mots.map(function (m) { return m.t; }).join(" "); c.xc = (c.x0 + c.x1) / 2; });
+    return { cases: res, h: h, y0: Math.min.apply(null, ms.map(function (m) { return m.y0; })), y1: Math.max.apply(null, ms.map(function (m) { return m.y1; })) };
+  }
+  function estQte(t) { return QTE_SEULE.test(sa(nettoyer(t))) || /^(\d+(?:[.,]\d+)?|[½¼¾])\s*(g|kg|cl|ml|l|c\.)/.test(sa(t)); }
+
+  function grille(lignes) {
+    var L = lignes.filter(function (l) { return l.mots && l.mots.length && l.mots.every(function (m) { return m.x0 !== undefined; }); });
+    if (L.length !== lignes.length) return lignes; // pas de positions : on garde la lecture telle quelle
+    var info = L.map(cases), sortie = [], i = 0;
+    function simple(k) { sortie.push({ texte: lignes[k].texte, mots: lignes[k].mots }); }
+    while (i < L.length) {
+      var c0 = info[i].cases;
+      var nQ = c0.filter(function (c) { return estQte(c.texte); }).length;
+      // Liste « nom ...... quantité » : 2 cases, l'une est une quantité seule.
+      if (c0.length === 2 && nQ === 1) {
+        var q = estQte(c0[0].texte) ? c0[0] : c0[1], n = q === c0[0] ? c0[1] : c0[0];
+        sortie.push({ texte: q.texte + " " + n.texte, mots: q.mots.concat(n.mots) }); i++; continue;
+      }
+      // Grille : au moins 2 cases sur la ligne, dont la moitié au moins sont des quantités seules.
+      if (c0.length < 2 || nQ * 2 < c0.length) { simple(i); i++; continue; }
+      var cols = c0.map(function (c) { return { xc: c.xc, l: c.x1 - c.x0, items: [] }; });
+      var j = i, prec = info[i];
+      for (; j < L.length; j++) {
+        var inf = info[j], ecart = inf.y0 - prec.y1;
+        if (j > i) {
+          if (inf.cases.length >= 2 ? ecart > 2.5 * inf.h : ecart > 1.2 * inf.h) break;
+          if (inf.cases.length === 1 && (TITRE_ING.test(sa(inf.cases[0].texte)) || TITRE_ETAPES.test(sa(inf.cases[0].texte)))) break;
+        }
+        var place = true;
+        inf.cases.forEach(function (c) {
+          var best = null, d = Infinity;
+          cols.forEach(function (col) { var dd = Math.abs(col.xc - c.xc); if (dd < d) { d = dd; best = col; } });
+          if (!best || d > Math.max(best.l, c.x1 - c.x0) * 1.2 + inf.h * 2) { place = false; return; }
+          var dernier = best.items[best.items.length - 1];
+          // Une quantité ouvre une nouvelle case ; le reste complète la case en cours (nom sur deux lignes, « (400 g) »).
+          if (!dernier || estQte(c.texte) && dernier.nom) best.items.push({ y: c.y0, x: best.xc, qte: estQte(c.texte) ? c : null, nom: estQte(c.texte) ? [] : [c] });
+          else if (estQte(c.texte) && !dernier.qte) dernier.qte = c;
+          else dernier.nom.push(c);
+        });
+        if (!place) break;
+        prec = inf;
+      }
+      var items = [];
+      cols.forEach(function (col) { items = items.concat(col.items); });
+      items.sort(function (a, b) { return Math.abs(a.y - b.y) > 10 ? a.y - b.y : a.x - b.x; });
+      items.forEach(function (it) {
+        var parts = (it.qte ? [it.qte] : []).concat(it.nom);
+        sortie.push({ texte: parts.map(function (c) { return c.texte; }).join(" "), mots: [].concat.apply([], parts.map(function (c) { return c.mots; })) });
+      });
+      i = Math.max(j, i + 1);
+    }
+    return sortie;
+  }
+
+  var api = { grille: grille, lireLigne: lireLigne, lireTexte: lireTexte, familles: familles, construire: construire, idDe: idDe, sa: sa, nettoyer: function (l) { return nettoyer(l).normalize("NFC"); } };
   if (typeof module === "object" && module.exports) module.exports = api; else racine.Convertir = api;
 })(this);
