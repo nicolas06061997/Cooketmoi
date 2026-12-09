@@ -332,10 +332,11 @@
 
     var ingredients = [];
     r.ingredients.forEach(function (i) {
+      var aj = C.ajuster(i, f);
       ingredients.push(h("li", { class: i.calcule ? "ajout" : null },
         QUAND[i.quand] ? h("span", { class: "quand" }, QUAND[i.quand]) : null,
-        C.recalculerTexte(i.t, f),
-        i.estime ? h("span", { class: "quand" }, i.estime.replace(/\d+/, function (n) { return String(Math.round(n * f)); })) : null));
+        aj.t,
+        aj.estime ? h("span", { class: "quand" }, aj.estime) : null));
     });
     if (c.eauAjoutee) {
       ingredients.push(h("li", { class: "ajout" }, "+ " + c.eauAjoutee / 10 + " cl d'eau, à verser avant de fermer : jamais moins de 25 cl de liquide sous pression"));
@@ -1126,7 +1127,7 @@
   // ---------- Mises à jour (même fonctionnement que les autres applis) ----------
 
   // Version de l'appli : à changer à chaque mise à jour, avec la même valeur dans version.json.
-  var APPV = "2026-12-09.4";
+  var APPV = "2026-12-09.5";
   var SWR = null;
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js?v=" + APPV).then(function (r) { SWR = r; }).catch(function () { /* hors ligne indisponible */ });

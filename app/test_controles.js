@@ -14,5 +14,19 @@ for (const [t, f, attendu] of cas) {
   const obtenu = C.recalculerTexte(t, f);
   if (obtenu !== attendu) { echecs++; console.log("ÉCHEC texte :", obtenu, "au lieu de", attendu); }
 }
+// Quantités intelligentes : boîtes entières, œufs entiers, herbes non doublées, poids par boîte inchangé.
+const intel = [[{ t: "1 boîte de concentré de tomate" }, 1.25, "2 boîtes de concentré de tomate"],
+  [{ t: "1 boîte de tomates concassées (400 g)" }, 1.25, "2 boîtes de tomates concassées (800 g)"],
+  [{ t: "2 boîtes de tomates (400 g)", estime: "2 × 400 g = 800 g" }, 1.5, "3 boîtes de tomates (400 g)"],
+  [{ t: "2 œufs" }, 1.25, "3 œufs"], [{ t: "3 œufs" }, 0.25, "1 œuf"], [{ t: "1 oignon" }, 1.25, "1 oignon"],
+  [{ t: "1 oignon" }, 0.5, "½ oignon"], [{ t: "1 bouquet garni" }, 1.5, "1 bouquet garni"],
+  [{ t: "1 verre de vin blanc (15 cl)" }, 1.25, "1 ½ verre de vin blanc (23 cl)"],
+  [{ t: "350 g de pâtes", absorbe: true }, 1.5, "525 g de pâtes"], [{ t: "4 cuisses de poulet" }, 1.25, "5 cuisses de poulet"],
+  [{ t: "400 g de tomates concassées (1 boîte)" }, 1.25, "800 g de tomates concassées (2 boîtes)"]];
+for (const [i, f, attendu] of intel) {
+  const obtenu = C.ajuster(i, f).t;
+  if (obtenu !== attendu) { echecs++; console.log("ÉCHEC quantité :", obtenu, "au lieu de", attendu); }
+}
+if (C.ajuster({ t: "2 boîtes de tomates (400 g)", estime: "2 × 400 g = 800 g" }, 1.5).estime !== "3 × 400 g = 1200 g") { echecs++; console.log("ÉCHEC estimation par boîte"); }
 console.log(echecs ? echecs + " échec(s)" : "TOUT EST CONFORME");
 process.exit(echecs ? 1 : 0);

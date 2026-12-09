@@ -69,7 +69,8 @@
         if (a.recettes.indexOf(r.nom) < 0) a.recettes.push(r.nom);
         if (i.qte === null || i.qte === undefined || i.type === "epice" && !i.g || i.type === "assaisonnement") return;
         var u = groupeUnite(i.unite);
-        a.quantites[u] = (a.quantites[u] || 0) + versBase(i) * f;
+        var Ctl = racine.Controles || (typeof require === "function" ? require("./controles.js") : null);
+        a.quantites[u] = (a.quantites[u] || 0) + versBase(i) * (Ctl ? Ctl.facteur(i, f) : f);
         var m = String(i.t || "").match(MOTS);
         if (u === "pièce" && m) a.mots[u] = m[1].toLowerCase();
       });

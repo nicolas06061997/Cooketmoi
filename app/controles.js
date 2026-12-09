@@ -38,7 +38,8 @@
     var ml = 0;
     ingredients.forEach(function (i) {
       if (quand.indexOf(i.quand) < 0) return;
-      if (i.ml) ml += i.ml * f; else if (i.g) ml += i.g * f;
+      var k = facteur(i, f);
+      if (i.ml) ml += i.ml * k; else if (i.g) ml += i.g * k;
     });
     return ml / 1000;
   }
@@ -46,7 +47,7 @@
   function liquideDebut(ingredients, f) {
     var ml = 0;
     ingredients.forEach(function (i) {
-      if (i.type === "liquide" && i.quand === "debut" && i.ml) ml += i.ml * f;
+      if (i.type === "liquide" && i.quand === "debut" && i.ml) ml += i.ml * facteur(i, f);
     });
     return ml;
   }
@@ -79,7 +80,7 @@
       else ajouter("ok", "Liquide : " + fmt(liq / 10, 0) + " cl (minimum 25 cl)");
 
       var amidon = 0;
-      ing.forEach(function (i) { if (i.absorbe && i.quand === "debut" && i.g) amidon += i.g * f; });
+      ing.forEach(function (i) { if (i.absorbe && i.quand === "debut" && i.g) amidon += i.g * facteur(i, f); });
       if (amidon) {
         var ratio = liq / amidon;
         if (ratio < RATIO_ERREUR) ajouter("erreur", "Riz ou pâtes : pas assez de liquide (rapport " + fmt(ratio, 1) + ")");
@@ -119,7 +120,7 @@
 
   function arrondir(v, unite) {
     if (unite === "kg") return Math.round(v * 10) / 10;
-    if (unite === "g") return v < 50 ? Math.max(5, Math.round(v / 5) * 5) : Math.round(v / 10) * 10;
+    if (unite === "g") return v < 1000 ? Math.max(5, Math.round(v / 5) * 5) : Math.round(v / 10) * 10;
     if (/^(cl|ml)$/.test(unite)) return Math.max(1, Math.round(v));
     if (unite === "l") return Math.round(v * 10) / 10;
     return Math.max(0.5, Math.round(v * 2) / 2); // pièces, cuillères, boîtes : par demi
@@ -161,9 +162,74 @@
     });
   }
 
+  /* Quantités « intelligentes » quand on change le nombre de personnes (calcul du programme, jamais d'une IA).
+     - Ce qui s'achète fermé ou se sert par personne (boîte, pot, sachet, cuisse, pavé, saucisse…) reste entier,
+       et dès qu'il manque un quart ou plus on en prend un de plus : 1 boîte pour 4 → 2 boîtes pour 5.
+     - Légumes et œufs : au plus proche (½ oignon possible, jamais ½ œuf).
+     - Herbes, bouquet garni, pincées : on arrondit vers le bas, le goût ne double pas avec les quantités.
+     - Verre, brique, tasse, cuillères : par demi (on peut verser 1 ½ verre ; on ne double pas le vin).
+     Le poids écrit entre parenthèses suit le nombre réel d'unités : « 2 boîtes (800 g) ».
+     Renvoie { t, k, estime } : texte recalculé, facteur réellement appliqué à cet ingrédient (repris par les contrôles
+     et par la liste de courses : jamais deux calculs différents) et estimation de poids recalculée. */
+  var MESURES = /^(g|kg|cl|ml|dl|l)$/;
+  var PAR_DEMI = /^(c|cuill[eè]res?|cs|cc|verres?|briques?|tasses?|bols?)$/;
+  var AROMATES = /^(pinc[eé]es?|brins?|branches?|feuilles?|bouquets?|traits?|bottes?|tiges?)$/;
+  var GENEREUX = /^(bo[iî]tes?|pots?|sachets?|paquets?|tablettes?|cubes?|cuisses?|pav[eé]s?|steaks?|escalopes?|saucisses?|filets?|tranches?|morceaux?|parts?)$/;
+  var JAMAIS_DEMI = /^(œufs?|oeufs?|jaunes?|blancs?|cuisses?|pav[eé]s?|steaks?|escalopes?|saucisses?|filets?|cubes?)$/;
+
+  function arrondiUnite(x, mot) {
+    if (GENEREUX.test(mot)) {
+      if (x < 1 - 1e-9) return x <= 0.6 && !JAMAIS_DEMI.test(mot) ? 0.5 : 1;
+      var bas = Math.floor(x + 1e-9);
+      return x - bas < 0.25 - 1e-9 ? bas : bas + 1;
+    }
+    if (JAMAIS_DEMI.test(mot)) return Math.max(1, Math.round(x));
+    if (x < 0.75) return 0.5;
+    return Math.round(x);
+  }
+
+  function ajuster(ing, f) {
+    var t = ing.t || "";
+    if (Math.abs(f - 1) < 1e-9) return { t: t, k: 1, estime: ing.estime || null };
+    var m = t.match(/^\s*(\d+(?:[.,]\d+)?|[½¼¾])\s*([a-zA-Zàâçéèêëîïôûùœ]*)/);
+    if (!m) return { t: recalculerTexte(t, f), k: f, estime: ing.estime ? recalculerTexte(ing.estime, f) : null };
+    var v = FRACTIONS[m[1]] !== undefined ? FRACTIONS[m[1]] : parseFloat(m[1].replace(",", "."));
+    if (!v) return { t: t, k: f, estime: ing.estime || null };
+    var u = m[2].toLowerCase();
+    var n;
+    // « 400 g de tomates concassées (1 boîte) » : on compte en boîtes entières, le poids suit.
+    var cont = MESURES.test(u) && !ing.absorbe && t.match(/\((\d+|½)\s*(bo[iî]tes?|pots?|sachets?)\)/);
+    if (cont) {
+      var nb = cont[1] === "½" ? 0.5 : parseFloat(cont[1]);
+      var kc = arrondiUnite(nb * f, cont[2].toLowerCase()) / nb;
+      return { t: recalculerTexte(t, kc), k: kc, estime: ing.estime ? recalculerTexte(ing.estime, kc) : null };
+    }
+    // Riz, pâtes, lentilles : arrondis vers le bas (5 g près), pour ne jamais manquer de liquide.
+    if (ing.absorbe && u === "g") n = Math.max(5, Math.floor(v * f / 5 + 1e-9) * 5);
+    else if (MESURES.test(u)) n = arrondir(v * f, u === "dl" ? "cl" : u);
+    else if (PAR_DEMI.test(u)) n = arrondir(v * f, "c");
+    else if (AROMATES.test(u)) n = Math.max(1, Math.ceil(v * f - 0.5 - 1e-9));
+    else n = arrondiUnite(v * f, u);
+    var k = n / v;
+    var est = ing.estime || null;
+    var parUnite = est && est.match(/^\s*\d+(?:[.,]\d+)?\s*×\s*(\d+(?:[.,]\d+)?)\s*(g|cl)/);
+    if (parUnite) {
+      // « 2 boîtes (400 g) » : le poids est celui d'une boîte, il ne change pas ; seul le nombre de boîtes change.
+      var w = parseFloat(parUnite[1].replace(",", "."));
+      return {
+        t: t.replace(m[0], m[0].replace(m[1], ecrire(n)).replace(m[2], accorder(m[2], v, n))),
+        k: k,
+        estime: ecrire(n) + " × " + parUnite[1] + " " + parUnite[2] + " = " + fmt(n * w, 0) + " " + parUnite[2]
+      };
+    }
+    return { t: recalculerTexte(t, k), k: k, estime: est ? recalculerTexte(est, k) : null };
+  }
+
+  function facteur(ing, f) { return ajuster(ing, f).k; }
+
   var api = {
     MODELES: MODELES, modele: modele, portionsParDefaut: portionsParDefaut,
-    controler: controler, recalculerTexte: recalculerTexte
+    controler: controler, recalculerTexte: recalculerTexte, ajuster: ajuster, facteur: facteur
   };
   if (typeof module === "object" && module.exports) module.exports = api; else racine.Controles = api;
 })(this);
