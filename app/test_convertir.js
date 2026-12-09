@@ -44,6 +44,23 @@ Object.keys(cas).forEach(function (cle) {
 });
 verifier(!V.familles("Gâteau au yaourt", lire("Gâteau au yaourt\n3 oeufs\n200 g de farine").ingredients).length, "Un gâteau ne doit pas être converti");
 
+// Bugs corrigés le 9 décembre 2026 : plus de fausse lecture ni de question inutile
+verifier(V.lireTexte("Curry\n600 g de poulet\nPréparation\nLaisser cuire pour 20 minutes.").portions === null, "« pour 20 minutes » lu comme 20 personnes");
+verifier(V.lireTexte("Gratin\nIngrédients (6 personnes)\n1 kg de pommes de terre").portions === 6, "« (6 personnes) » non lu");
+[["Spaghetti : 400 g", 400], ["Tomates concassées 400 g", 400], ["500 g de pommes de terre (5 moyennes)", 500], ["1 c. à soupe de 4 épices", 10],
+ ["1 oignon piqué de 2 clous de girofle", 150], ["1 tranche de pain d'épices", 30], ["1 cube de bouillon", 10]].forEach(function (c) {
+  var l = V.lireLigne(c[0]);
+  verifier(!l.doutes.length && l.g === c[1], "Question inutile ou mauvaise lecture : " + c[0] + " → " + l.g + " " + l.doutes.join(" / "));
+});
+["Beurre", "huile pour la cuisson", "1 botte de persil", "le jus d'un demi citron", "Sel et poivre du moulin"].forEach(function (t) {
+  verifier(!V.lireLigne(t).doutes.length, "Question inutile : " + t);
+});
+verifier(V.lireLigne("Pour la sauce :").titrePartie, "Titre de partie non reconnu");
+verifier(V.lireLigne("1 cube de bouillon").type !== "liquide", "Un cube de bouillon n'est pas un liquide");
+["quelques champignons", "2 oignons 3 carottes", "eau"].forEach(function (t) { verifier(V.lireLigne(t).doutes.length, "Doute manquant : " + t); });
+verifier(V.lireLigne("1 verre de vin blanc", 150).ml === 150, "Quantité saisie non prise en compte");
+verifier(V.lireLigne("eau", 300).ml === 300, "Eau saisie non prise en compte");
+
 // Courses : quantités additionnées, eau non comptée
 var b = R.filter(function (r) { return r.id === "boeuf-bourguignon"; })[0];
 var liste = K.calculer([{ recette: b, portions: 8 }]);

@@ -16,7 +16,7 @@
 
   // ---------- Vocabulaire ----------
 
-  var MOTS_NOMBRES = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, dix: 10, douze: 12 };
+  var MOTS_NOMBRES = { demi: 0.5, "un demi": 0.5, "une demie": 0.5, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, dix: 10, douze: 12 };
   var FRACTIONS = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3 };
 
   // [expression (sur texte sans accents), unité normalisée]
@@ -50,12 +50,13 @@
     [/navet/, 150], [/panais/, 150], [/branches? de celeri|celeri branche/, 40], [/champignon/, 20], [/citron/, 100],
     [/pomme/, 150], [/poire/, 150], [/banane/, 120], [/jaunes? d'?oeuf/, 20], [/\boeufs?\b/, 60], [/saucisse/, 100],
     [/cuisses? de poulet|cuisse/, 250], [/(blancs?|filets?|escalopes?) de (poulet|dinde)/, 150], [/piment/, 10],
-    [/cubes? de bouillon|bouillon cube/, 10], [/sucre vanille/, 8], [/levure/, 11]
+    [/cubes? de bouillon|bouillon cube/, 10], [/sucre vanille/, 8], [/levure/, 11], [/steaks? hache/, 100], [/tranches? de pain d'epices|pain d'epices/, 30]
   ];
 
-  var EPICES = /\b(sel|poivre|paprika|cumin|curry|curcuma|thym|laurier|romarin|origan|herbes? de provence|muscade|cannelle|gingembre moulu|piment d'espelette|clous? de girofle|bouquet garni|ras el hanout|garam masala|coriandre moulue|cardamome|safran|quatre epices|5 epices|cinq epices|sauge|sarriette|estragon|marjolaine|fines herbes|persil|coriandre|ciboulette|basilic|aneth|menthe|cerfeuil|vanille|piment)\b/;
+  var EPICES = /\b(sel|poivre|paprika|cumin|curry|curcuma|thym|laurier|romarin|origan|herbes? de provence|muscade|cannelle|gingembre moulu|piment d'espelette|clous? de girofle|bouquet garni|ras el hanout|garam masala|coriandre moulue|cardamome|safran|quatre epices|[45] epices|cinq epices|sauge|sarriette|estragon|marjolaine|fines herbes|persil|coriandre|ciboulette|basilic|aneth|menthe|cerfeuil|vanille|piment)\b/;
   var HERBES_FRAICHES = /\b(persil|coriandre(?! moulue)|ciboulette|basilic|aneth|menthe|cerfeuil)\b/;
-  var SANS_QTE_OK = /selon (le )?gout|a votre gout|au gout|facultatif|pour servir|pour la deco|quelques/;
+  var SANS_QTE_OK = /selon (le )?gout|a votre gout|au gout|facultatif|pour servir|pour la deco/;
+  var GRAS_SANS_QTE = /^(un peu d'|un filet d'|une noix de )?(huile|beurre|matiere grasse)\b/;
   var LIQUIDES = /\b(eau|bouillon|fond (de|blanc|brun)|vin|biere|cidre|jus|lait|creme|alcool|porto|madere|cognac|rhum|calvados|sauce soja|sauce worcestershire|vinaigre)\b/;
   var CREME = /\b(creme|lait|mascarpone|fromage frais|yaourt|jaunes? d'?oeufs?|ricotta|boursin|fromage a tartiner)\b/;
   var FROMAGE_FIN = /\b(parmesan|gruyere|emmental|comte|mozzarella|fromage rape|pecorino|cheddar|grana)\b/;
@@ -80,8 +81,8 @@
     { cle: "agneau", ing: /\bagneau\b/, sauf: /souris|gigot|carre|cotelette|hache/ },
     { cle: "veau", ing: /\bveau\b/, sauf: /escalope|cote|roti|hache|osso/ },
     { cle: "lapin", ing: /\blapin\b/, sauf: /rable|entier/ },
-    { cle: "cuisses", ing: /\b(cuisses?|pilons?|hauts? de cuisses?) de (poulet|volaille)|poulet en morceaux avec os/ },
-    { cle: "morceaux", ing: /\b(blancs?|filets?|escalopes?|aiguillettes?) de (poulet|volaille)|poulet (en (des|morceaux|cubes))/, sauf: /entier/ },
+    { cle: "cuisses", ing: /\b(cuisses?|pilons?|hauts? de cuisses?) de (poulet|volaille)|poulet en morceaux avec os|(^|\| )poulet( \||$)/ },
+    { cle: "morceaux", ing: /\b(blancs?|filets?|escalopes?|aiguillettes?) de (poulet|volaille)|poulet (en (des|morceaux|cubes))|(^|\| )poulet( \||$)/, sauf: /entier/ },
     { cle: "dinde", ing: /\b(blancs?|filets?|escalopes?|sautes?) de dinde|dinde en (des|morceaux|cubes)/ }
   ];
 
@@ -107,10 +108,19 @@
   // Lit une ligne. poidsSaisi : poids (g) ou volume (ml) donné par la famille pour lever un doute.
   function lireLigne(brut, poidsSaisi) {
     var texte = nettoyer(brut).normalize("NFC");
+    // « Spaghetti : 400 g » ou « Tomates concassées 400 g » : on remet la quantité devant.
+    var inv = texte.match(/^([^\d½¼¾:]{2,}?)\s*(?::|–|-)?\s+(\d+(?:[.,]\d+)?\s*(?:kg|g|grammes?|cl|ml|dl|l|litres?|c\.?\s*à\s*(?:soupe|café)|cuill[eè]res? à (?:soupe|café))\.?)\s*$/i);
+    if (inv) texte = inv[2] + " de " + inv[1].replace(/\s*:$/, "").trim();
     var r = { brut: texte, qte: null, unite: "pièce", nom: "", g: null, ml: null, type: "solide", quand: "debut",
       absorbe: false, gonfle: false, mousse: false, doutes: [], estime: null, demandePoids: false };
     var s = sa(texte);
+    var mj = s.match(/^(le )?jus (d'|de )(un demi|une demie|un|une|½|1\/2|\d+(?:[.,]\d+)?) (citrons?|citrons? verts?|oranges?)\b/);
+    if (mj) {
+      r.qte = { "un demi": 0.5, "une demie": 0.5, un: 1, une: 1, "½": 0.5, "1/2": 0.5 }[mj[3]] || parseFloat(mj[3].replace(",", "."));
+      r.nom = "jus de " + mj[4]; r.type = "epice"; r.unite = "pièce"; r.brut = texte; return r;
+    }
     var reste = s, consommes = [];
+    if (/:\s*$/.test(texte) && !/\d/.test(texte) || /^pour (la|le|les|l')\s?[a-z ]+:?$/.test(s)) { r.titrePartie = true; r.nom = texte; return r; }
 
     // Caractères que la lecture d'une photo confond souvent avec des chiffres (O/0, l/1, S/5).
     if (/\d[oO]|[oO]\d(?![a-z])|\d[lI|](?![a-z])|\b[lI|]\d/.test(texte.replace(/\d+\s*(l|ml|cl|dl)\b/gi, ""))) {
@@ -129,7 +139,7 @@
         consommes.push.apply(consommes, mq[1].match(/\d+(?:[.,]\d+)?/g) || []);
         reste = reste.slice(mq[0].length).trim();
       } else {
-        var mot = reste.match(/^(un|une|deux|trois|quatre|cinq|six|sept|huit|dix|douze)\b/);
+        var mot = reste.match(/^(un demi|une demie|demi|un|une|deux|trois|quatre|cinq|six|sept|huit|dix|douze)\b/);
         if (mot) { r.qte = MOTS_NOMBRES[mot[1]]; reste = reste.slice(mot[0].length).trim(); }
       }
     }
@@ -140,9 +150,11 @@
       var mu = reste.match(UNITES[i][0]);
       if (mu) { r.unite = UNITES[i][1]; reste = reste.slice(mu[0].length).trim(); break; }
     }
+    reste = reste.replace(/^(rases?|bombees?|pleines?|bien pleines?)\s+/, "");
     var avantNom = reste;
     reste = reste.replace(/^(de |d'|d’|du |des )/, "").trim();
     r.nom = texte.slice(texte.length - reste.length).replace(/\s*\((\d+(?:[.,]\d+)?\s*(g|kg|cl|ml|l))\)\s*/i, " ").trim();
+    if (/^garnis?$/.test(sa(r.nom)) && r.unite === "bouquet") r.nom = "bouquet garni";
     var nom = sa(reste);
 
     // Poids donné entre parenthèses ou « boîte de 400 g » : il fait foi.
@@ -161,7 +173,10 @@
     }
 
     // Double lecture : chaque nombre de la ligne doit avoir été compris.
-    var tous = (s.replace(/\d+(?:[.,]\d+)?\s*(cm|mm|min|minutes?|h|heures?|°c?|%|degres)\b/g, "").replace(/\d+\s*(a|à|-)\s*\d+\s*(cm|mm|min)/g, "")
+    var pourTous = s.replace(/\b[45] epices\b/g, "epices")
+      .replace(/\d+\s+(clous? de girofle|feuilles? de laurier|brins? de (thym|romarin)|baies? de genievre|graines? de)/g, "$1");
+    if (/^(g|kg|ml|cl|dl|l)$/.test(r.unite)) pourTous = pourTous.replace(/\([^)]*\)/g, " ");
+    var tous = (pourTous.replace(/\d+(?:[.,]\d+)?\s*(cm|mm|min|minutes?|h|heures?|°c?|%|degres)\b/g, "").replace(/\d+\s*(a|à|-)\s*\d+\s*(cm|mm|min)/g, "")
       .match(/\d+(?:[.,]\d+)?/g)) || [];
     tous.forEach(function (n) {
       var k = consommes.indexOf(n);
@@ -170,8 +185,9 @@
     });
 
     // Nature de l'ingrédient
-    var estEpice = EPICES.test(apresQte) && !/\b(poivron|piment(s)? (vert|rouge|doux)s?)\b/.test(nom) && r.unite !== "g" || /^(sel|poivre|sel et poivre|sel, poivre)\b/.test(nom);
+    var estEpice = EPICES.test(apresQte.split(/ (pique|piquee|avec|et|ou|garni de) /)[0]) && !/\b(poivron|piment(s)? (vert|rouge|doux)s?)\b/.test(nom) && r.unite !== "g" || /^(sel|poivre|sel et poivre|sel, poivre)\b/.test(nom);
     if (/^sel\b/.test(nom)) r.type = "assaisonnement";
+    else if (/\b(cubes?|tablettes?) de bouillon|bouillon (en )?cubes?|fond de (veau|volaille) (en poudre|deshydrate)/.test(nom) || r.unite === "cube") r.type = "solide";
     else if (estEpice) r.type = "epice";
     else if (CREME.test(nom) && !/lait de coco/.test(nom) || /lait de coco|creme de coco/.test(nom)) r.type = "creme";
     else if (LIQUIDES.test(nom) || (ML_PAR[r.unite] && r.unite.indexOf("c.") < 0 && /\b(eau|bouillon|vin|biere|cidre|jus|lait)\b/.test(nom))) r.type = "liquide";
@@ -181,7 +197,9 @@
 
     // Quantité manquante
     if (r.qte === null && !r.doutes.length) {
-      if (r.type === "epice" || r.type === "assaisonnement" || SANS_QTE_OK.test(s)) { r.qte = null; return finir(r); }
+      if (r.type === "epice" || r.type === "assaisonnement" || SANS_QTE_OK.test(s) || GRAS_SANS_QTE.test(s)) { r.qte = null; return finir(r); }
+      if (/^(de l'|un peu d')?eau\b/.test(s) && poidsSaisi) { r.type = "liquide"; r.qte = poidsSaisi / 10; r.unite = "cl"; r.ml = poidsSaisi; r.nom = "eau"; r.saisi = poidsSaisi / 10 + " cl"; return finir(r); }
+      if (/^(de l'|un peu d')?eau\b/.test(s)) { r.eauSansQte = true; r.doutes.push("Combien d'eau ? Écris la quantité en cl."); r.demandePoids = true; return finir(r); }
       if (poidsTexte) r.qte = 1;
       else { r.doutes.push("Pas de quantité : ajoute-la (ex. « 200 g de … »)."); return finir(r); }
     }
@@ -190,7 +208,8 @@
     // Conversion en grammes ou en millilitres, pour les contrôles.
     var u = sa(r.unite).replace(/[^a-z. ]/g, "");
     if (poidsSaisi) {
-      if (r.type === "liquide" || r.type === "creme" && ML_PAR[r.unite]) r.ml = poidsSaisi; else r.g = poidsSaisi;
+      if (r.type === "liquide" || r.eauSansQte || r.type === "creme" && ML_PAR[r.unite]) r.ml = poidsSaisi; else r.g = poidsSaisi;
+      r.saisi = r.ml ? r.ml / 10 + " cl" : r.g + " g";
     } else if (r.unite === "g" || r.unite === "kg") {
       r.g = r.qte * G_PAR[r.unite];
     } else if (ML_PAR[r.unite] !== undefined) {
@@ -200,12 +219,17 @@
       else if (r.unite.indexOf("c.") === 0) r.g = r.qte * G_PAR[r.unite];
       else r.ml = ml;
     } else if (poidsTexte) {
+      if (r.qte > 1 && /^(boîte|pot|sachet)$/.test(r.unite)) r.estime = r.qte + " × " + poidsTexte + " g = " + r.qte * poidsTexte + " g";
       r.g = r.unite === "pièce" || r.unite === "boîte" || r.unite === "sachet" || r.unite === "pot" || r.unite === "tranche" ? poidsTexte * (r.unite === "boîte" || r.unite === "pot" || r.unite === "sachet" ? r.qte : 1) : poidsTexte;
     } else if (volTexte) {
       if (r.type === "liquide" || r.type === "creme") r.ml = volTexte * r.qte; else r.g = volTexte * r.qte;
     } else if (G_PAR[u] !== undefined) {
       r.g = r.qte * G_PAR[u];
       if (u === "pincee") { r.type = r.type === "assaisonnement" ? r.type : "epice"; r.g = null; }
+    } else if (u === "tranche" && /pain d'epices|jambon|lard|bacon/.test(nom)) {
+      r.g = r.qte * (/jambon/.test(nom) ? 40 : 30); r.estime = "≈ " + Math.round(r.g) + " g (poids moyen)";
+    } else if (u === "botte" && EPICES.test(apresQte)) {
+      r.type = "epice"; r.g = null;
     } else if (AMBIGUES[u]) {
       r.doutes.push(AMBIGUES[u]); r.demandePoids = true;
     } else if (r.type === "epice" || r.type === "assaisonnement" || /^(feuille|brin|branche|bouquet)$/.test(u) && EPICES.test(apresQte)) {
@@ -236,6 +260,17 @@
   var TITRE_ETAPES = /^(pr[ée]paration|[ée]tapes?|instructions?|d[ée]roul[ée]|progression|recette|m[ée]thode|r[ée]alisation|cuisson)\b\s*:?\s*$/i;
   var RE_PORTIONS = /(?:pour|portions?|parts?|personnes?)\s*:?\s*(\d+)|(\d+)\s*(?:personnes?|pers\.?|portions?|parts?|couverts?)\b/i;
 
+  // Nombre de personnes : seulement sur une ligne qui l'annonce (« Pour 4 personnes », « 6 parts »),
+  // jamais dans une étape comme « laisser cuire pour 20 minutes ».
+  function portionsDe(lignes) {
+    for (var i = 0; i < lignes.length; i++) {
+      var s = sa(lignes[i]), m;
+      if ((m = s.match(/(\d+)\s*(?:a|à|-)?\s*(?:\d+\s*)?(personnes?|pers\b\.?|portions?|parts?|couverts?)\b/))) return +m[1];
+      if ((m = s.match(/^(?:ingredients\s*)?(?:pour|portions?|parts?|nombre de (?:personnes|parts))\s*:?\s*(\d+)\s*$/))) return +m[1];
+    }
+    return null;
+  }
+
   function ressembleIngredient(l) {
     var s = sa(l);
     if (/^\d+\s*[.)]\s+[a-z]/.test(s) || /^etape/.test(s)) return false;
@@ -248,14 +283,14 @@
     var lignes = String(texte || "").split(/\r?\n/).map(nettoyer).filter(function (l) { return l; });
     var res = { titre: "", portions: null, ingredients: [], etapes: [], doutes: [] };
     var mode = null, i = 0;
-    var mP = String(texte || "").match(RE_PORTIONS);
-    if (mP) res.portions = +(mP[1] || mP[2]);
+    res.portions = portionsDe(lignes);
     if (lignes.length && !TITRE_ING.test(lignes[0]) && !RE_QTE.test(sa(lignes[0])) && lignes[0].length < 80) { res.titre = lignes[0].replace(/[:.]$/, ""); i = 1; }
     for (; i < lignes.length; i++) {
       var l = lignes[i];
       if (TITRE_ING.test(l)) { mode = "ing"; var apres = l.replace(TITRE_ING, "").replace(/^[^:]*:/, "").trim(); if (apres && RE_QTE.test(sa(apres))) res.ingredients.push(apres); continue; }
       if (TITRE_ETAPES.test(l)) { mode = "etapes"; continue; }
       if (/^(pour|portions?|parts?)\s*:?\s*\d+|^\d+\s*(personnes?|portions?|parts?)\s*$|^(temps|preparation|cuisson|difficulte|cout)\s*:/i.test(sa(l))) continue;
+      if (mode === "ing" && /:\s*$/.test(l) && !/\d/.test(l)) continue; // « Pour la sauce : »
       if (mode === "ing" && ressembleIngredient(l)) res.ingredients.push(l);
       else if (mode === "ing" && !ressembleIngredient(l)) { mode = "etapes"; res.etapes.push(l.replace(/^\d+\s*[.)]\s*/, "")); }
       else if (mode === "etapes") res.etapes.push(l.replace(/^(etape\s*)?\d+\s*[.)/:-]\s*/i, ""));
@@ -298,7 +333,7 @@
   }
 
   // Mots féminins courants en cuisine ; les autres prennent « le ».
-  var FEMININS = /^(creme|echalote|carotte|tomate|pomme|courgette|aubergine|viande|farine|huile|eau|sauce|moutarde|gousse|cuisse|epaule|joue|poitrine|saucisse|lentille|pate|biere|puree|pulpe|passata|maizena|fecule|levure|cannelle|muscade|noix|ciboulette|coriandre|menthe|sauge|mozzarella|feta|ricotta|echine|poire|banane|orange|courge|citrouille|patate|betterave|salade|compote|chapelure|semoule|polenta|vanille|crevette|dinde|volaille|merguez|chipolata|pancetta|olive|endive|asperge|graine|harissa|chair|escalope|cote|noisette|amande|branche|feuille|tranche|boite|brique|pincee|bouillie|soupe|sole|truite|dorade|lotte|morue|cebette|ciboule|blette|figue|prune|datte|cerise|fraise|framboise|mangue|papaye|ananas_|levure|gelatine|grenade|marjolaine|sarriette|badiane|cardamome|origan_|fleur|polenta|tapenade|vinaigrette|mayonnaise|rhubarbe|pomme de terre|patate douce)s?$/;
+  var FEMININS = /^(creme|echalote|carotte|tomate|pomme|courgette|aubergine|viande|farine|huile|eau|sauce|moutarde|gousse|cuisse|epaule|joue|poitrine|saucisse|lentille|pate|biere|puree|pulpe|passata|maizena|fecule|levure|cannelle|muscade|noix|ciboulette|coriandre|menthe|sauge|mozzarella|feta|ricotta|echine|poire|banane|orange|courge|citrouille|patate|betterave|salade|compote|chapelure|semoule|polenta|vanille|crevette|dinde|volaille|merguez|chipolata|pancetta|olive|endive|asperge|graine|harissa|chair|escalope|cote|noisette|amande|branche|feuille|tranche|boite|brique|pincee|bouillie|soupe|sole|truite|dorade|lotte|morue|cebette|ciboule|blette|figue|prune|datte|cerise|fraise|framboise|mangue|papaye|ananas_|levure|gelatine|grenade|marjolaine|sarriette|badiane|cardamome|origan_|fleur|polenta|tapenade|vinaigrette|cassonade|cannelle|biere|mayonnaise|rhubarbe|pomme de terre|patate douce)s?$/;
 
   function articleDe(nom) {
     var n = nom.replace(/\s*\(.*?\)/g, "").replace(/,.*$/, "").trim();
@@ -310,7 +345,7 @@
   }
 
   function ing(l, quand) {
-    return { qte: l.qte, unite: l.unite, nom: l.nom, t: l.brut, g: l.g, ml: l.ml, quand: quand || l.quand, type: l.type,
+    return { qte: l.qte, unite: l.unite, nom: l.nom, t: l.saisi && l.brut.indexOf(l.saisi) < 0 ? l.brut + " (" + l.saisi + ")" : l.brut, g: l.g, ml: l.ml, quand: quand || l.quand, type: l.type,
       mousse: l.mousse, absorbe: l.absorbe, gonfle: l.gonfle, estime: l.estime };
   }
 
@@ -367,7 +402,7 @@
     liste_ing.forEach(function (i) {
       var l = L.filter(function (x) { return x.brut === i.t; })[0];
       if (l && l.quand === "debut" && i.quand === "fin") changements.push("Ajouté(s) à la fin, après la pression : " + articleDe(i.nom) + ".");
-      if (l && l.type === "creme" && l.quand === "fin") changements.push("Après la pression seulement : " + articleDe(i.nom) + ". Sous pression, les produits laitiers accrochent et peuvent déborder (notice).");
+      if (l && l.type === "creme" && l.quand === "fin") changements.push("Après la pression seulement : " + articleDe(i.nom) + (/oeuf/.test(sa(i.nom)) ? ". Sous pression, les jaunes d'œufs cuiraient en grumeaux." : ". Sous pression, les produits laitiers accrochent et peuvent déborder (notice)."));
     });
 
     // Rôles, pour écrire les étapes.
@@ -392,8 +427,10 @@
     var autresTxt = liste(nomsDe(reste));
     var gras = debut.filter(function (i) { return HUILE.test(sa(i.nom)); })[0];
     var dansGras = gras ? " dans " + articleDe(gras.nom.replace(/ (d'olive|de tournesol|de colza|neutre|vegetale|végétale)$/i, "")) : "";
-    var seulSel = epices.length && epices.every(function (i) { return /^(sel|poivre)\b/.test(sa(i.nom)); });
-    var epTxt = !epices.length ? "" : seulSel ? " Saler et poivrer." : " Ajouter les épices, saler et poivrer.";
+    var aSel = epices.some(function (i) { return /\bsel\b/.test(sa(i.nom)); }), aPoivre = epices.some(function (i) { return /poivre/.test(sa(i.nom)); });
+    var autresEp = epices.filter(function (i) { return !/^(sel|poivre)\b/.test(sa(i.nom)); });
+    var gestes = (autresEp.length ? ["ajouter " + liste(nomsDe(autresEp))] : []).concat(aSel ? ["saler"] : []).concat(aPoivre ? ["poivrer"] : []);
+    var epTxt = gestes.length ? " " + cap(liste(gestes)) + "." : "";
     var nomsRiz = riz.some(function (i) { return PATES.test(sa(i.nom)); }) ? "les pâtes" : liste(nomsDe(riz));
 
     if (genre === "mijote") {
@@ -420,7 +457,9 @@
     var finAutres = fin.filter(function (i) { return liaison.indexOf(i) < 0; });
     var txtFin = "Attendre qu'il ne sorte plus de vapeur avant d'ouvrir.";
     if (liaison.length) txtFin += " Délayer " + liste(nomsDe(liaison)) + " dans 2 c. à soupe d'eau froide, verser et laisser épaissir 2 min en mode Dorer, en remuant.";
-    if (finAutres.length) txtFin += " Ajouter " + liste(nomsDe(finAutres)) + " et mélanger" + (finAutres.some(function (i) { return i.type === "creme"; }) ? " (1 à 2 min en mode Dorer pour réchauffer, sans faire bouillir)" : "") + ".";
+    var jaunes = finAutres.some(function (i) { return /jaunes? d'?oeufs?|\boeufs?\b/.test(sa(i.nom)); });
+    if (finAutres.length && jaunes) txtFin += " Mélanger dans un bol " + liste(nomsDe(finAutres)) + ". Mettre le Cookeo en maintien au chaud (jamais en mode Dorer : les jaunes cuiraient en grumeaux), verser et mélanger aussitôt.";
+    else if (finAutres.length) txtFin += " Ajouter " + liste(nomsDe(finAutres)) + " et mélanger" + (finAutres.some(function (i) { return i.type === "creme"; }) ? " (1 à 2 min en mode Dorer pour réchauffer, sans faire bouillir)" : "") + ".";
     if (genre === "soupe") txtFin += " Mixer sans racler le fond ni les parois de la cuve, ou dans un blender rempli à moitié au plus.";
     txtFin += " Goûter et rectifier l'assaisonnement.";
     et.push(E("Finir", txtFin));

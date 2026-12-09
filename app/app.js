@@ -770,7 +770,8 @@
   function ecranConvertir() {
     var zone = h("textarea", { rows: "10", placeholder: "Colle ici le texte de ta recette : le titre, les ingrédients et les étapes.", "aria-label": "Texte de la recette" });
     zone.value = conv.texte || "";
-    zone.addEventListener("input", function () { conv.texte = zone.value; conv.ecarts = {}; conv.douteux = {}; sauverBrouillon(); });
+    // Les doutes de la photo restent attachés à leur ligne : une ligne modifiée par la famille perd son doute, les autres le gardent.
+    zone.addEventListener("input", function () { conv.texte = zone.value; if (!zone.value.trim()) { conv.ecarts = {}; conv.douteux = {}; conv.photo = false; } sauverBrouillon(); });
     var etat = h("div", { class: "lecture", role: "status", "aria-live": "polite" });
     var photo = h("input", { type: "file", accept: "image/*", capture: "environment", style: "display:none", onchange: function () { lireImage(photo); } });
     var galerie = h("input", { type: "file", accept: "image/*", style: "display:none", onchange: function () { lireImage(galerie); } });
@@ -782,7 +783,7 @@
       etat.textContent = "Préparation de la lecture…";
       etat.className = "lecture on";
       lirePhoto(f, function (t) { etat.textContent = t; }).then(function (res) {
-        conv.texte = res.texte; conv.ecarts = res.ecarts; conv.douteux = res.douteux; sauverBrouillon();
+        conv.texte = res.texte; conv.ecarts = res.ecarts; conv.douteux = res.douteux; conv.photo = true; sauverBrouillon();
         zone.value = res.texte;
         var n = Object.keys(res.ecarts).length + Object.keys(res.douteux).length;
         etat.textContent = "Photo lue ✓ " + (n ? n + " ligne" + (n > 1 ? "s" : "") + " à vérifier. " : "") + "Relis le texte, corrige si besoin, puis touche « Lire la recette ».";
@@ -831,7 +832,9 @@
   function lignesLues() {
     return (conv.lignes || []).map(function (l) {
       var r = V.lireLigne(l.brut, l.poids);
-      r.ignore = !!l.ignore;
+      r.ignore = !!l.ignore || !!r.titrePartie;
+      var genre = conv.famille && REFS.familles[conv.famille] ? REFS.familles[conv.famille].genre : null;
+      if (r.eauSansQte && (genre === "pates" || genre === "risotto")) { r.doutes = []; r.demandePoids = false; r.ignore = true; r.eauCalculee = true; }
       var cle = V.nettoyer(l.brut);
       if (conv.ecarts && conv.ecarts[cle]) r.doutes.unshift("Les deux lectures de la photo ne sont pas d'accord.");
       else if (conv.douteux && conv.douteux[cle]) r.doutes.unshift("Chiffre peu net sur la photo : vérifie cette ligne.");
@@ -845,14 +848,16 @@
     var actives = lues.filter(function (l) { return !l.ignore; });
     var cands = V.familles(conv.titre || "", actives);
     if (conv.famille && conv.famille !== "autre" && !REFS.familles[conv.famille]) conv.famille = null;
-    if (!conv.famille && cands.length === 1) conv.famille = cands[0].cle;
+    // Choix fait d'office seulement s'il n'y a pas d'hésitation : un seul type, ou un plat de pâtes, de risotto ou une soupe.
+    if (!conv.famille && cands.length && (cands.length === 1 || /^(pates|risotto|soupe)$/.test(cands[0].cle))) conv.famille = cands[0].cle;
     var nbDoutes = actives.reduce(function (s, l) { return s + (l.doutes.length ? 1 : 0); }, 0);
     var manque = [];
     if (!conv.titre || !conv.titre.trim()) manque.push("le nom du plat");
     if (!conv.portions) manque.push("le nombre de personnes");
     if (!actives.length) manque.push("les ingrédients");
     if (!conv.famille) manque.push("le type de plat");
-    var bloque = nbDoutes || manque.length || conv.famille === "autre" || !conv.compare;
+    var doitComparer = !!conv.photo; // la double vérification sert à contrôler la lecture d'une photo
+    var bloque = nbDoutes || manque.length || conv.famille === "autre" || (doitComparer && !conv.compare);
 
     function maj(fn) { fn(); sauverBrouillon(); ecranVerifier(); }
 
@@ -873,23 +878,30 @@
       var lu = l.qte === null ? (l.type === "epice" || l.type === "assaisonnement" ? "selon le goût" : "")
         : (String(Math.round(l.qte * 100) / 100).replace(".", ",") + " " + (l.unite === "pièce" ? "×" : l.unite));
       var poids = null;
+      var enCl = l.type === "liquide" || l.eauSansQte || /^(verre|brique|tasse|bol)$/.test(l.unite);
+      var choixRapides = { "boîte": [["400 g", 400], ["800 g", 800]], brique: [["20 cl", 200], ["50 cl", 500], ["1 L", 1000]],
+        pot: [["125 g", 125], ["200 g", 200], ["500 g", 500]], verre: [["10 cl", 100], ["15 cl", 150], ["20 cl", 200]] }[l.unite];
       if (l.demandePoids || conv.lignes[k].poids) {
-        poids = h("input", { type: "number", inputmode: "numeric", min: "1", max: "5000", value: conv.lignes[k].poids || "", "aria-label": "Poids en grammes ou volume en ml pour " + l.nom, placeholder: "g ou ml" });
-        poids.addEventListener("change", function () { maj(function () { var v = parseFloat(poids.value); conv.lignes[k].poids = v > 0 ? v : null; }); });
+        var vu = conv.lignes[k].poids ? (enCl ? conv.lignes[k].poids / 10 : conv.lignes[k].poids) : "";
+        poids = h("input", { type: "number", inputmode: "decimal", min: "1", max: "5000", step: "any", value: vu, "aria-label": (enCl ? "Quantité en cl pour " : "Poids en grammes pour ") + l.nom, placeholder: enCl ? "cl" : "g" });
+        poids.addEventListener("change", function () { maj(function () { var v = parseFloat(String(poids.value).replace(",", ".")); conv.lignes[k].poids = v > 0 ? (enCl ? v * 10 : v) : null; }); });
       }
       if (conv.lignes[k].poids && l.demandePoids === false && l.doutes.length === 0) { /* poids saisi : doute levé */ }
       return h("div", { class: "ligne-ing" + (l.ignore ? " ignoree" : ok ? " ok" : " ko") },
         h("div", { class: "rangee" }, champ,
           h("button", { type: "button", class: "x", "aria-label": l.ignore ? "Remettre cette ligne" : "Ce n'est pas un ingrédient", title: l.ignore ? "Remettre" : "Pas un ingrédient",
             onclick: function () { maj(function () { conv.lignes[k].ignore = !conv.lignes[k].ignore; }); } }, l.ignore ? "↺" : "✕")),
-        l.ignore ? h("small", null, "Ignorée (pas un ingrédient)") :
-        ok ? h("small", null, "✓ Lu : " + [lu, l.nom].filter(Boolean).join(" ") + (l.estime ? " · " + l.estime : "") + (l.quand === "fin" ? " · après la pression" : ""))
+        l.ignore ? h("small", null, l.titrePartie ? "Titre de partie : ignoré" : l.eauCalculee ? "Eau : Cooketmoi calcule la bonne quantité" : "Ignorée (pas un ingrédient)") :
+        ok ? h("small", null, "✓ Lu : " + [l.saisi && l.qte === null ? "" : lu, l.nom].filter(Boolean).join(" ") + (l.saisi ? " · " + l.saisi : "") + (l.estime ? " · " + l.estime : "") + (l.quand === "fin" ? " · après la pression" : ""))
            : h("div", { class: "doutes" }, l.doutes.map(function (d) { return h("div", null, "⚠ " + d); }),
                autre ? h("div", { class: "choix2" },
                  h("button", { type: "button", class: "btn petit clair", onclick: function () { maj(function () { delete conv.ecarts[cle]; }); } }, "« " + conv.lignes[k].brut + " »"),
                  h("button", { type: "button", class: "btn petit clair", onclick: function () { maj(function () { delete conv.ecarts[cle]; conv.lignes[k].brut = autre; }); } }, "« " + autre + " »")) : null,
                conv.douteux && conv.douteux[cle] && !autre ? h("button", { type: "button", class: "btn petit clair", onclick: function () { maj(function () { delete conv.douteux[cle]; }); } }, "C'est correct") : null,
-               poids ? h("div", { class: "rangee" }, h("span", { class: "etiquette" }, "Poids (g) ou volume (ml) :"), poids) : null));
+               poids ? h("div", { class: "rangee" }, h("span", { class: "etiquette" }, enCl ? "Quantité (cl) :" : "Poids (g) :"), poids) : null,
+               poids && choixRapides ? h("div", { class: "rapides" }, choixRapides.map(function (c) {
+                 return h("button", { type: "button", class: "btn petit clair", onclick: function () { maj(function () { conv.lignes[k].poids = c[1] * Math.max(1, l.qte || 1); }); } }, (l.qte > 1 ? l.qte + " × " : "") + c[0]);
+               })) : null));
     });
 
     var listeFam = cands.length ? cands : [];
@@ -933,13 +945,13 @@
         conv.etapes && conv.etapes.length ? h("details", { class: "aide" }, h("summary", null, "Étapes de la recette d'origine (" + conv.etapes.length + ")"),
           h("ol", null, conv.etapes.map(function (e) { return h("li", null, e); })),
           h("p", { class: "note" }, "Cooketmoi réécrit les étapes pour le Cookeo. Celles-ci restent visibles dans la recette, pour comparer.")) : null,
-        h("label", { class: "choix" },
+        !doitComparer ? null : h("label", { class: "choix" },
           h("input", { type: "checkbox", checked: !!conv.compare, onchange: function () { maj(function () { conv.compare = !conv.compare; }); } }),
-          h("div", { class: "txt" }, h("div", { class: "nom" }, "J'ai comparé chaque ligne avec ma recette"), h("div", { class: "info" }, "Obligatoire : c'est la double vérification."))),
+          h("div", { class: "txt" }, h("div", { class: "nom" }, "J'ai comparé chaque ligne avec la photo"), h("div", { class: "info" }, "Obligatoire après une photo : la lecture peut se tromper."))),
         manque.length ? h("p", { class: "alerte-txt", style: "margin:0" }, "Il manque : " + manque.join(", ") + ".") : null),
       h("div", { class: "pied" },
         h("button", { class: "btn", type: "button", "aria-disabled": bloque ? "true" : null, onclick: function () {
-          if (bloque) { toast(nbDoutes ? "Corrige d'abord les lignes en rouge" : manque.length ? "Il manque : " + manque[0] : conv.famille === "autre" ? "Ce plat n'est pas encore pris en charge" : "Coche « J'ai comparé chaque ligne »"); return; }
+          if (bloque) { toast(nbDoutes ? "Corrige d'abord les lignes en rouge" : manque.length ? "Il manque : " + manque[0] : conv.famille === "autre" ? "Ce plat n'est pas encore pris en charge" : "Coche « J'ai comparé chaque ligne avec la photo »"); return; }
           var r = V.construire({ titre: conv.titre.trim(), portions: conv.portions, ingredients: actives, etapes: conv.etapes || [], texte: conv.texte }, conv.famille);
           carnet.mes = carnet.mes.filter(function (x) { return x.id !== r.id; });
           carnet.mes.unshift(r);
@@ -1114,7 +1126,7 @@
   // ---------- Mises à jour (même fonctionnement que les autres applis) ----------
 
   // Version de l'appli : à changer à chaque mise à jour, avec la même valeur dans version.json.
-  var APPV = "2026-12-09.3";
+  var APPV = "2026-12-09.4";
   var SWR = null;
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js?v=" + APPV).then(function (r) { SWR = r; }).catch(function () { /* hors ligne indisponible */ });
