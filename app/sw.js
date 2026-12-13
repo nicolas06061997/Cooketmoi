@@ -3,7 +3,7 @@
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const CACHE = 'cooketmoi-' + VERSION;
 const FILES = ['./', './index.html', './app.css', './app.js', './controles.js', './references.js', './convertir.js', './courses.js', './decoupe.js', './recettes.json',
-  './manifest.webmanifest', './icone.svg', './icone-192.png', './icone-512.png'];
+  './manifest.webmanifest', './icone.svg', './icone-192.png', './icone-512.png', './polices/fraunces.woff2', './polices/inter.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)

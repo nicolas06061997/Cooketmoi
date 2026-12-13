@@ -6,7 +6,7 @@
   var C = window.Controles;
   var racine = document.getElementById("app");
   var RECETTES = [];
-  var etat = { recherche: "", categorie: "Toutes", portions: {} };
+  var etat = { recherche: "", categorie: "Toutes", portions: {}, placard: {}, onglet: null };
   var minuteur = null;
   var verrouEcran = null;
 
@@ -36,10 +36,19 @@
 
   var ICONES = {
     retour: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
-    loupe: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B6B72" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+    loupe: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
     cuve: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     chrono: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>',
     reglages: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    etoile: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/></svg>',
+    etoileVide: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></svg>',
+    attention: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2" stroke-width="2" stroke-linecap="round"/></svg>',
+    fleche: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>',
+    coche: '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+    pause: '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    lecture: '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>',
+    zero: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>',
+    toque: '<svg width="26" height="26" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M15 21a6 6 0 0 1 2-11.5 8 8 0 0 1 14 0A6 6 0 0 1 33 21v4H15z"/><path d="M6 27c6-2 12-2 18 1 6-3 12-3 18-1v13c-6-2-12-2-18 1-6-3-12-3-18-1zM24 28v13"/></svg>',
     croix: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
   };
 
@@ -56,7 +65,38 @@
 
   function aller(chemin) { location.hash = chemin; }
 
-  function marque() { return h("div", { class: "marque" }, "Cook", h("span", null, "et"), "moi"); }
+  function marque() { return h("div", { class: "marque" }, h("span", { html: ICONES.toque, style: "display:flex" }), "Cook\u00a0", h("span", null, "&"), "\u00a0Moi"); }
+
+  // Illustration de chaque catégorie (pas de photo : on ne copie jamais celles des autres).
+  var CATS = {
+    "Toutes": ["✨", "Tout"], "Plats mijotés": ["🍲", "Mijotés"], "Volailles": ["🍗", "Volailles"], "Pâtes et riz": ["🍝", "Pâtes et riz"],
+    "Légumineuses et soupes": ["🥣", "Soupes"], "Poissons et légumes": ["🐟", "Poissons"], "Desserts": ["🍰", "Desserts"], "Mes recettes": ["📒", "Les miennes"]
+  };
+  var TEINTES = ["#F3E3CF,#E9CDB0", "#F1E6CF,#E2D2AE", "#F5DCCB,#E8BFA6", "#E4EADF,#CFDBC8", "#F4E7C9,#EAD39F", "#EADFD7,#D9C5B8"];
+  function illustration(r, classe, avecTag) {
+    var c = CATS[r.categorie] || ["🍽️", r.categorie];
+    var k = Object.keys(CATS).indexOf(r.categorie); if (k < 0) k = 0;
+    var t = TEINTES[k % TEINTES.length];
+    return h("div", { class: "illu" + (classe ? " " + classe : ""), style: "background:linear-gradient(135deg," + t + ")", "aria-hidden": "true" },
+      avecTag ? h("span", { class: "tag" }, r.perso ? "Ma recette" : r.categorie) : null, c[0]);
+  }
+
+  // Nombre de personnes proposé : celui choisi dans les réglages, sinon celui de la recette ; jamais plus que ce que la cuve accepte.
+  function portionsDefaut(r, m) {
+    var pref = parseInt(lire("cooketmoi.portions") || "", 10);
+    if (!pref) return C.portionsParDefaut(r, m);
+    if (C.controler(r, m, pref).ok) return pref;
+    return maxPortionsOk(r, m, pref) || C.portionsParDefaut(r, m);
+  }
+
+  // Thème : « Crème farine » (clair) ou « Fonte » (sombre).
+  function appliquerTheme() {
+    var t = lire("cooketmoi.theme") === "fonte" ? "fonte" : "creme";
+    document.documentElement.setAttribute("data-theme", t);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", t === "fonte" ? "#161513" : "#F7F4EE");
+  }
+  appliquerTheme();
 
   function afficher(ecran) {
     arreterMinuteur();
@@ -125,22 +165,43 @@
 
     var liste = h("div", { class: "liste" });
     var champ = h("input", {
-      type: "search", placeholder: "Chercher une recette ou un ingrédient", "aria-label": "Chercher une recette ou un ingrédient",
+      type: "search", placeholder: "Rechercher une recette…", "aria-label": "Rechercher une recette ou un ingrédient",
       value: etat.recherche, oninput: function () { etat.recherche = champ.value; remplir(); }
     });
-    var puces = h("div", { class: "puces", role: "group", "aria-label": "Catégories" });
+    var puces = h("div", { class: "cats", role: "group", "aria-label": "Catégories" });
+
+    // Idée du jour : une recette qui passe les contrôles pour ce modèle, qui change chaque jour.
+    var possibles = RECETTES.filter(function (r) { return C.controler(r, m, portionsDefaut(r, m)).ok; });
+    var jour = Math.floor(Date.now() / 86400000);
+    var idee = possibles.length ? possibles[jour % possibles.length] : null;
+    var haut = h("div", { class: "haut-accueil" },
+      bandeauInstallation(),
+      idee ? h("a", { class: "vedette", href: "#/recette/" + encodeURIComponent(idee.id) },
+        illustration(idee, null, true),
+        h("div", { class: "bas" },
+          h("div", { class: "etiquette", style: "color:var(--rouge)" }, "L'idée du jour"),
+          h("div", { class: "nom" }, idee.nom),
+          h("div", { class: "info num" }, (idee.pression_min ? idee.pression_min + " min sous pression" : idee.vapeur_min + " min vapeur") + " · " + pluriel(portionsDefaut(idee, m), "personne")),
+          h("div", { class: "badges" }, h("span", { class: "badge vert" }, "✓ Contrôles OK"),
+            ficheSi(idee.id).testee ? h("span", { class: "badge vert" }, "Réussie chez nous") : h("span", { class: "badge" }, "À tester")))) : null,
+      h("a", { class: "raccourci", href: "#/convertir" },
+        h("span", { class: "ic", html: ICONES_NAV.photo }),
+        h("span", null, h("b", null, "Convertir une recette"), h("small", null, "Photo · Capture · Texte collé")),
+        h("span", { class: "fl", html: ICONES.fleche })));
 
     function dessinerPuces() {
       puces.replaceChildren.apply(puces, categories.map(function (c) {
+        var x = CATS[c] || ["🍽️", c];
         return h("button", {
-          type: "button", "aria-pressed": c === etat.categorie ? "true" : "false",
+          type: "button", "aria-pressed": c === etat.categorie ? "true" : "false", "aria-label": c === "Toutes" ? "Toutes les recettes" : c,
           onclick: function () { etat.categorie = c; dessinerPuces(); remplir(); }
-        }, c);
+        }, h("i", { "aria-hidden": "true" }, x[0]), x[1]);
       }));
     }
 
     function remplir() {
       var q = sansAccents(etat.recherche.trim());
+      haut.style.display = q || etat.categorie !== "Toutes" ? "none" : "";
       var trouvees = toutes().filter(function (r) {
         if (etat.categorie !== "Toutes" && r.categorie !== etat.categorie) return false;
         if (!q) return true;
@@ -150,9 +211,9 @@
       var enfants = [h("div", { class: "compte" }, trouvees.length + (trouvees.length > 1 ? " recettes" : " recette"))];
       if (!trouvees.length) enfants.push(h("div", { class: "vide" }, "Aucune recette ne correspond. Essaie un autre mot."));
       trouvees.forEach(function (r) {
-        var c = C.controler(r, m, C.portionsParDefaut(r, m));
+        var c = C.controler(r, m, portionsDefaut(r, m));
         var f = ficheRecette(r, m);
-        if (!c.ok) f.replaceChild(h("span", { class: "badge", style: "color:var(--kotexte);background:var(--kofond)" }, "Trop grande"), f.lastChild);
+        if (!c.ok) f.replaceChild(h("span", { class: "badge rouge" }, "Trop grande"), f.lastChild);
         enfants.push(f);
       });
       liste.replaceChildren.apply(liste, enfants);
@@ -163,12 +224,11 @@
     afficher(h("div", { class: "ecran avecnav" },
       h("div", { class: "tete" },
         h("div", { class: "ligne" }, marque(),
-          h("div", { style: "display:flex;gap:8px" },
-            h("a", { class: "pastille", href: "#/modele", "aria-label": "Mon modèle : " + m.nom + ". Changer de modèle" }, icone("cuve"), m.nom.replace("Cookeo ", "")),
-            h("a", { class: "rond", href: "#/reglages", "aria-label": "Réglages" }, icone("reglages")))),
-        h("div", { class: "cadran", "aria-hidden": "true" }, h("div", null, h("b", null, String(RECETTES.length)), h("small", null, "recettes", h("br"), "vérifiées"))),
+          h("a", { class: "pastille", href: "#/modele", "aria-label": "Mon modèle : " + m.nom + ". Changer de modèle" }, icone("cuve"), m.nom.replace("Cookeo ", ""))),
+        h("h1", null, "Que cuisine-t-on aujourd'hui ?"),
+        h("div", { class: "badges" }, h("span", { class: "badge neutre" }, "📖 " + RECETTES.length + " recettes contrôlées")),
         h("label", { class: "recherche" }, icone("loupe"), champ)),
-      bandeauInstallation(), puces, liste, nav("#/")));
+      puces, haut, liste, nav("#/")));
   }
 
   // ---------- Écran : recette ----------
@@ -332,7 +392,7 @@
     var r = trouver(id);
     if (!r) return ecranIntrouvable();
     var m = modeleChoisi();
-    var p = etat.portions[r.id] || C.portionsParDefaut(r, m);
+    var p = etat.portions[r.id] || portionsDefaut(r, m);
     var f = p / r.portions;
     var c = C.controler(r, m, p);
     var fi = ficheSi(r.id);
@@ -346,16 +406,40 @@
 
     var maxOk = !c.ok ? maxPortionsOk(r, m, p - 1) : p;
 
+    // Cases « je l'ai déjà » : ce qui est coché n'est pas ajouté aux courses.
+    var placard = etat.placard[r.id] || (etat.placard[r.id] = {});
     var ingredients = [];
-    r.ingredients.forEach(function (i) {
+    r.ingredients.forEach(function (i, k) {
       var aj = C.ajuster(i, f);
-      ingredients.push(h("li", { class: i.calcule ? "ajout" : null },
+      var eau = i.type === "liquide" && /^eau\b/i.test(i.nom);
+      var lib = h("span", { class: "lib" },
         QUAND[i.quand] ? h("span", { class: "quand" }, QUAND[i.quand]) : null,
         aj.t,
-        aj.estime ? h("span", { class: "quand" }, aj.estime) : null));
+        aj.estime ? h("span", { class: "quand" }, aj.estime) : null);
+      if (eau) { ingredients.push(h("li", { class: i.calcule ? "ajout" : null }, h("label", { style: "cursor:default" }, h("span", { style: "width:24px;flex:none" }), lib))); return; }
+      var li = h("li", { class: (i.calcule ? "ajout" : "") + (placard[k] ? " deja" : "") },
+        h("label", null, h("input", { type: "checkbox", checked: !!placard[k], "aria-label": "J'ai déjà : " + aj.t, onchange: function () {
+          placard[k] = !placard[k]; li.classList.toggle("deja", !!placard[k]); majCourses();
+        } }), lib));
+      ingredients.push(li);
     });
+    var boutonCourses = h("button", { type: "button", class: "btn clair", style: "margin-top:10px", onclick: function () { ajouterAuxCourses(r, p, manquants().sauf); router(); } });
+    function manquants() {
+      var sauf = [], n = 0;
+      r.ingredients.forEach(function (i, k) {
+        if (i.type === "liquide" && /^eau\b/i.test(i.nom)) return;
+        if (placard[k]) sauf.push(i.nom); else n++;
+      });
+      return { sauf: sauf, n: n };
+    }
+    function majCourses() {
+      var x = manquants();
+      boutonCourses.disabled = !x.n;
+      boutonCourses.textContent = !x.n ? "Tu as déjà tout ✓" : x.sauf.length ? "＋ Ajouter les " + x.n + " manquants aux courses" : "＋ Ajouter aux courses (" + p + " pers.)";
+    }
+    majCourses();
     if (c.eauAjoutee) {
-      ingredients.push(h("li", { class: "ajout" }, "+ " + c.eauAjoutee / 10 + " cl d'eau, à verser avant de fermer : jamais moins de 25 cl de liquide sous pression"));
+      ingredients.push(h("li", { class: "ajout" }, h("label", { style: "cursor:default" }, h("span", { style: "width:24px;flex:none" }), h("span", null, "+ " + c.eauAjoutee / 10 + " cl d'eau, à verser avant de fermer : jamais moins de 25 cl de liquide sous pression"))));
     }
     var vigilance = (r.vigilance || []).slice();
     vigilance.push("Ouvrir seulement quand plus aucune vapeur ne sort de la valve.");
@@ -365,24 +449,30 @@
       h("div", { class: "tete" },
         h("div", { class: "ligne" },
           h("a", { class: "rond", href: r.perso ? "#/carnet" : "#/", "aria-label": "Retour" }, icone("retour")),
-          fi.testee ? h("span", { class: "badge vert" }, "Testée chez nous ✓") : h("span", { class: "badge" }, "À tester")),
+          h("button", { type: "button", class: "rond", style: "color:" + (fi.fav ? "var(--safran)" : "var(--doux)"), "aria-pressed": fi.fav ? "true" : "false",
+            "aria-label": fi.fav ? "Retirer des favoris" : "Garder dans mes favoris", onclick: function () {
+              fiche(r.id).fav = !fi.fav; sauver(); toast(!fi.fav ? "Gardée dans le carnet ⭐" : "Retirée des favoris"); ecranRecette(id);
+            } }, icone(fi.fav ? "etoile" : "etoileVide"))),
         h("h1", null, r.nom),
-        h("div", { class: "temps" },
-          h("div", null, h("small", null, "Préparation"), h("b", null, r.preparation_min + " min")),
-          tp ? h("div", { class: "fort" }, h("small", null, "Sous pression"), h("b", null, tp + " min")) : null,
-          tv ? h("div", { class: "fort" }, h("small", null, "Vapeur"), h("b", null, tv + " min")) : null)),
+        h("div", { class: "temps num" },
+          h("span", null, "Préparation ", h("b", null, r.preparation_min + " min")),
+          tp ? h("span", null, "Sous pression ", h("b", null, tp + " min")) : null,
+          tv ? h("span", null, "Vapeur ", h("b", null, tv + " min")) : null),
+        h("div", { class: "badges" },
+          !c.ok ? h("span", { class: "badge rouge" }, "Bloquée") : c.alertes.length ? h("span", { class: "badge" }, "À vérifier") : h("span", { class: "badge vert" }, "✓ Contrôles OK"),
+          fi.testee ? h("span", { class: "badge vert" }, "Réussie chez nous") : h("span", { class: "badge" }, "À tester"))),
       h("div", { class: "corps" },
         h("section", { class: "vigilance", "aria-label": "Points de vigilance" },
-          h("h2", null, "⚠ Attention, avant de commencer"),
+          h("h2", null, h("span", { html: ICONES.attention, style: "display:flex" }), "Attention, avant de commencer"),
           h("ul", null, vigilance.map(function (v) { return h("li", null, v); }))),
         fi.note ? h("div", { class: "carte notre-note" }, h("b", null, "📝 Notre note : "), fi.note) : null,
         blocModes(r, m),
         h("div", { class: "reglages" },
           h("div", { class: "carte" },
-            h("div", { class: "etiquette", id: "lbl-pers" }, "Personnes"),
+            h("div", { class: "etiquette", id: "lbl-pers" }, "Portions"),
             h("div", { class: "pas", role: "group", "aria-labelledby": "lbl-pers" },
               h("button", { type: "button", "aria-label": "Une personne de moins", onclick: function () { changer(p - 1); }, disabled: p <= 1 }, "−"),
-              h("b", { "aria-live": "polite" }, String(p)),
+              h("b", { "aria-live": "polite" }, p + (p > 1 ? " pers." : " pers.")),
               h("button", { type: "button", "aria-label": "Une personne de plus", onclick: function () { changer(p + 1); }, disabled: p >= 12 }, "+"))),
           h("div", { class: "carte" },
             h("div", { class: "etiquette" }, "Mon modèle"),
@@ -397,10 +487,12 @@
           !c.ok && maxOk ? h("button", { type: "button", class: "lien", onclick: function () { changer(maxOk); } },
             "Passer à " + maxOk + (maxOk > 1 ? " personnes" : " personne") + ", le maximum pour ta cuve") : null,
           !c.ok && !maxOk ? h("div", { class: "point erreur" }, h("i", { "aria-hidden": "true" }, "!"), h("span", null, "Cette recette ne convient pas à ta cuve.")) : null),
-        h("button", { type: "button", class: "btn clair", onclick: function () { ajouterAuxCourses(r, p); router(); } }, "🛒 Ajouter aux courses (" + p + " pers.)"),
         f !== 1 ? h("p", { class: "note", style: "margin:0" },
           "Quantités recalculées pour " + p + (p > 1 ? " personnes" : " personne") + " (recette de base : " + r.portions + "). Boîtes, œufs, cuisses et légumes restent entiers (on en prend un de plus s'il en manque). Les temps de cuisson ne changent pas ; dans les étapes, les quantités citées sont celles de la recette de base.") : null,
-        h("section", { class: "carte" }, h("h2", null, "Ingrédients"), h("ul", { class: "ing" }, ingredients)),
+        h("section", { class: "carte" }, h("h2", null, "Ingrédients"),
+          h("p", { class: "note", style: "margin:-4px 0 6px" }, "Coche ce que tu as déjà : ce ne sera pas ajouté aux courses."),
+          h("ul", { class: "ing" }, ingredients),
+          boutonCourses),
         blocDecoupe(r),
         h("section", { class: "carte" }, h("h2", null, "Étapes"),
           h("ol", { class: "etapes" }, r.etapes.map(function (e) {
@@ -431,7 +523,7 @@
           sauver(); toast("Recette supprimée"); aller("#/carnet");
         } }, "Supprimer cette recette") : null),
       h("div", { class: "pied" },
-        c.ok ? h("a", { class: "btn", href: "#/cuisine/" + encodeURIComponent(r.id) }, icone("chrono"), "Je lance la cuisson")
+        c.ok ? h("a", { class: "btn", href: "#/cuisine/" + encodeURIComponent(r.id) }, icone("chrono"), "Lancer le mode Cuisine")
              : h("button", { class: "btn", type: "button", "aria-disabled": "true", onclick: function () { var s = document.querySelector(".ctrl"); if (s) s.scrollIntoView({ behavior: "smooth" }); } }, "Corrige d'abord les erreurs")));
     afficher(ecran);
   }
@@ -442,7 +534,7 @@
     var r = trouver(id);
     if (!r) return ecranIntrouvable();
     var m = modeleChoisi();
-    var p = etat.portions[r.id] || C.portionsParDefaut(r, m);
+    var p = etat.portions[r.id] || portionsDefaut(r, m);
     if (!C.controler(r, m, p).ok) return aller("#/recette/" + encodeURIComponent(r.id));
     n = Math.min(Math.max(0, n || 0), r.etapes.length - 1);
     var e = r.etapes[n];
@@ -451,42 +543,71 @@
 
     var bloc = null;
     if (e.duree_min) {
-      var affichage = h("b", { "aria-live": "off" }, format(e.duree_min * 60));
-      var lancer = h("button", { class: "btn", type: "button" }, "Lancer le minuteur");
-      lancer.addEventListener("click", function () {
-        if (minuteur) { arreterMinuteur(); lancer.textContent = "Lancer le minuteur"; affichage.textContent = format(e.duree_min * 60); return; }
-        demarrerMinuteur(e.duree_min * 60, affichage, function () { lancer.textContent = "Relancer le minuteur"; });
-        lancer.textContent = "Arrêter";
+      // Minuteur rond : Lancer, Pause, Reprendre, Remettre à zéro. Il sonne écran allumé.
+      var totalS = e.duree_min * 60, reste = totalS, enCours = false, fini = false, CIRC = 2 * Math.PI * 80;
+      var anneau = h("div", { class: "anneau", html: '<svg width="176" height="176" viewBox="0 0 176 176" aria-hidden="true"><circle cx="88" cy="88" r="80" fill="none" stroke="var(--alt)" stroke-width="8"/><circle class="arc" cx="88" cy="88" r="80" fill="none" stroke="var(--safran)" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + CIRC.toFixed(1) + '" stroke-dashoffset="0" transform="rotate(-90 88 88)"/></svg>' });
+      var affichage = h("b", { role: "timer", "aria-live": "off" }, format(totalS));
+      anneau.appendChild(affichage);
+      var arc = anneau.querySelector(".arc");
+      var gauche = h("button", { type: "button", class: "cmd" }), droite = h("button", { type: "button", class: "cmd go" });
+      var maj = function () {
+        affichage.textContent = fini ? "C'est prêt" : format(reste);
+        affichage.className = fini ? "fini" : "";
+        arc.setAttribute("stroke-dashoffset", (CIRC * (1 - reste / totalS)).toFixed(1));
+        gauche.replaceChildren(h("span", { html: enCours ? ICONES.pause : ICONES.zero }), enCours ? "Pause" : "Remettre");
+        gauche.disabled = !enCours && reste === totalS && !fini;
+        gauche.setAttribute("aria-label", enCours ? "Mettre en pause" : "Remettre le minuteur à zéro");
+        var lib = fini ? "Relancer" : reste < totalS ? "Reprendre" : "Lancer";
+        droite.replaceChildren(h("span", { html: ICONES.lecture }), lib);
+        droite.disabled = enCours;
+        droite.setAttribute("aria-label", lib + " le minuteur");
+      };
+      var lancer = function () {
+        if (fini) { reste = totalS; fini = false; }
+        var fin = Date.now() + reste * 1000;
+        enCours = true;
+        minuteur = setInterval(function () {
+          reste = Math.max(0, Math.round((fin - Date.now()) / 1000));
+          if (reste <= 0) { arreterMinuteur(); enCours = false; fini = true; sonner(); }
+          maj();
+        }, 250);
+        maj();
+      };
+      gauche.addEventListener("click", function () {
+        if (enCours) { arreterMinuteur(); enCours = false; } else { reste = totalS; fini = false; }
+        maj();
       });
-      bloc = h("div", { class: "minuteur" }, affichage, lancer,
-        sousPression ? h("p", { class: "note", style: "margin:0" }, "Le Cookeo compte lui-même ce temps, après la montée en pression. Ce minuteur est un repère.") : null);
+      droite.addEventListener("click", lancer);
+      maj();
+      bloc = h("div", { class: "minuteur" },
+        h("div", { class: "rangee-min" }, gauche, anneau, droite),
+        sousPression ? h("p", { class: "note" }, "Le Cookeo compte lui-même ce temps, après la montée en pression. Ce minuteur est un repère.") : null);
     }
 
+    var mo = MODES[e.mode.toLowerCase()], sm = SANS_MODE[e.mode.toLowerCase()];
     var ecran = h("div", { class: "ecran cuisine" },
-      h("div", { class: "tete", style: "border-radius:0" },
+      h("div", { class: "tete" },
         h("div", { class: "ligne" },
           h("a", { class: "rond", href: "#/recette/" + encodeURIComponent(r.id), "aria-label": "Quitter le mode cuisine" }, icone("croix")),
-          h("span", { class: "etape-num" }, "Étape " + (n + 1) + " sur " + total)),
-        h("div", { class: "barre", "aria-hidden": "true" }, h("div", { style: "width:" + Math.round((n + 1) / total * 100) + "%" })),
-        h("h1", { style: "font-size:20px" }, r.nom + " · " + p + (p > 1 ? " pers." : " pers."))),
+          h("span", { class: "etape-num num", style: "flex:1" }, "Étape " + (n + 1) + " sur " + total + " · " + e.mode)),
+        h("div", { class: "segments", "aria-hidden": "true" }, r.etapes.map(function (x, k) { return h("i", { class: k <= n ? "on" : null }); })),
+        h("div", { class: "note", style: "margin:0" }, r.nom + " · " + p + " pers.")),
       h("div", { class: "corps" },
-        h("div", null, h("span", { class: "etape-mode" }, e.mode + (e.duree_min ? " · " + e.duree_min + " min" : ""))),
-        m.id !== "infinity" && (MODES[e.mode.toLowerCase()] || SANS_MODE[e.mode.toLowerCase()]) ? h("p", { class: "note", style: "margin:-8px 0 0;color:var(--argent)" },
-          MODES[e.mode.toLowerCase()] ? MODES[e.mode.toLowerCase()].ou : SANS_MODE[e.mode.toLowerCase()]) : null,
-        n === 0 && r.vigilance && r.vigilance.length ? h("div", { class: "vigilance sombre" }, h("h2", null, "⚠ À surveiller"),
+        n === 0 && r.vigilance && r.vigilance.length ? h("div", { class: "vigilance sombre" }, h("h2", null, h("span", { html: ICONES.attention, style: "display:flex" }), "À surveiller"),
           h("ul", null, r.vigilance.map(function (v) { return h("li", null, v); }))) : null,
         n === 0 && listeDecoupe(r) ? h("details", { class: "carte sombre-det decoupe-cuisine", open: true },
           h("summary", null, "🔪 D'abord, préparer les ingrédients"), listeDecoupe(r)) : null,
         h("p", { class: "etape-texte", style: "margin:0" }, e.texte),
+        m.id !== "infinity" && (mo || sm) ? h("div", { class: "reglage-pilule" }, "Réglage : ", h("b", null, e.mode.toUpperCase() + (e.duree_min ? " · " + e.duree_min + " min" : "")), " · " + (mo ? mo.ou : sm)) : null,
         m.id === "infinity" ? h("div", { class: "carte sombre-det" }, n === 0 ? h("ul", { class: "liste-prep" }, preparerInfinity(r).map(function (x) { return h("li", null, x); })) : null,
           detailsReglage(reglageInfinity(e, r).lignes)) : null,
-        sousPression ? h("p", { class: "note", style: "margin:0;color:var(--argent)" }, "Ouvre seulement quand plus aucune vapeur ne sort de la valve.") : null,
-        bloc),
-      h("div", { class: "pied", style: "background:linear-gradient(transparent,var(--nuit) 30%)" },
+        bloc,
+        sousPression ? h("p", { class: "note", style: "margin:0;text-align:center" }, "Ouvre seulement quand plus aucune vapeur ne sort de la valve.") : null),
+      h("div", { class: "pied" },
         h("div", { class: "nav2" },
-          n > 0 ? h("a", { class: "btn clair", href: "#/cuisine/" + encodeURIComponent(r.id) + "/" + (n - 1) }, "Précédent") : h("span"),
-          n < total - 1 ? h("a", { class: "btn", href: "#/cuisine/" + encodeURIComponent(r.id) + "/" + (n + 1) }, "Suivant")
-                        : h("a", { class: "btn", href: "#/reussi/" + encodeURIComponent(r.id) }, "Terminé"))));
+          n > 0 ? h("a", { class: "btn clair", href: "#/cuisine/" + encodeURIComponent(r.id) + "/" + (n - 1) }, icone("retour"), "Précédent") : h("span"),
+          n < total - 1 ? h("a", { class: "btn blanc", href: "#/cuisine/" + encodeURIComponent(r.id) + "/" + (n + 1) }, "Suivant", h("span", { html: ICONES.fleche, style: "display:flex" }))
+                        : h("a", { class: "btn vert", href: "#/reussi/" + encodeURIComponent(r.id) }, "Terminé ✓"))));
     afficher(ecran);
     garderEcranAllume();
   }
@@ -494,15 +615,6 @@
   function format(s) {
     var mm = Math.floor(s / 60), ss = s % 60;
     return (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss;
-  }
-
-  function demarrerMinuteur(secondes, affichage, fini) {
-    var fin = Date.now() + secondes * 1000;
-    minuteur = setInterval(function () {
-      var reste = Math.max(0, Math.round((fin - Date.now()) / 1000));
-      affichage.textContent = format(reste);
-      if (reste <= 0) { arreterMinuteur(); sonner(); affichage.textContent = "C'est prêt"; fini(); }
-    }, 250);
   }
 
   function arreterMinuteur() { if (minuteur) { clearInterval(minuteur); minuteur = null; } }
@@ -561,26 +673,29 @@
   }
   function pluriel(n, mot) { return n + " " + mot + (n > 1 ? "s" : ""); }
 
+  var SVG = function (d) { return '<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var ICONES_NAV = {
-    livre: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/></svg>',
-    coeur: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
-    photo: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
-    panier: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 8H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>'
+    maison: SVG('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'),
+    livre: SVG('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>'),
+    photo: SVG('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+    panier: SVG('<path d="M3 4h2l2.4 11h10.2L20 7H6.2"/><circle cx="9" cy="19.5" r="1.3" fill="currentColor"/><circle cx="17" cy="19.5" r="1.3" fill="currentColor"/>'),
+    reglage: SVG('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>')
   };
 
   function nav(actif) {
     var n = carnet.courses.recettes.length;
     return h("nav", { class: "nav", "aria-label": "Menu principal" },
-      [["#/", "Recettes", "livre"], ["#/carnet", "Carnet", "coeur"], ["#/convertir", "Convertir", "photo"], ["#/courses", "Courses", "panier"]].map(function (x) {
-        return h("a", { href: x[0], "aria-current": actif === x[0] ? "page" : null },
-          h("span", { html: ICONES_NAV[x[2]], style: "display:flex;position:relative" }),
+      [["#/", "Accueil", "maison"], ["#/carnet", "Carnet", "livre"], ["#/convertir", "Convertir", "photo"], ["#/courses", "Courses", "panier"], ["#/reglages", "Réglages", "reglage"]].map(function (x) {
+        var centre = x[2] === "photo";
+        return h("a", { href: x[0], class: centre ? "centre" : null, "aria-current": actif === x[0] ? "page" : null },
+          h("span", { class: "ic", html: ICONES_NAV[x[2]], style: centre ? null : "display:flex;position:relative" }),
           h("span", null, x[1]),
           x[2] === "panier" && n ? h("b", { class: "pastille-nb", "aria-label": pluriel(n, "recette") + " dans la liste" }, String(n)) : null);
       }));
   }
 
   function ficheRecette(r, m) {
-    var p = C.portionsParDefaut(r, m);
+    var p = portionsDefaut(r, m);
     var cuisson = r.pression_min || r.vapeur_min;
     var f = ficheSi(r.id), s = score(r.id);
     return h("a", { class: "fiche", href: "#/recette/" + encodeURIComponent(r.id) },
@@ -590,7 +705,26 @@
         h("div", { class: "nom" }, r.nom),
         h("div", { class: "info" }, (r.perso ? "Ma recette convertie" : r.categorie) + " · " + p + " pers." +
           (s.pour || s.contre ? " · 👍 " + s.pour + (s.contre ? " 👎 " + s.contre : "") : ""))),
-      f.testee ? h("span", { class: "badge vert" }, "Testée ✓") : h("span", { class: "badge" }, "À tester"));
+      f.testee ? h("span", { class: "badge vert" }, "Réussie ✓") : h("span", { class: "badge" }, "À tester"));
+  }
+
+  // Vignette carrée du carnet.
+  function vignette(r) {
+    var f = ficheSi(r.id), s = score(r.id);
+    return h("a", { class: "vignette", href: "#/recette/" + encodeURIComponent(r.id) },
+      illustration(r),
+      h("div", { class: "bas" },
+        h("div", { class: "nom" }, r.nom),
+        h("div", { class: "badges", style: "gap:6px" },
+          f.testee ? h("span", { class: "badge vert" }, "✓ Réussie") : h("span", { class: "badge" }, "À tester"),
+          s.pour || s.contre ? h("span", { class: "badge neutre" }, "👍 " + s.pour + (s.contre ? " 👎 " + s.contre : "")) : null)));
+  }
+
+  // Dessin simple pour les écrans vides.
+  function dessinVide(titre, texte, boutons) {
+    return h("div", { class: "vide" },
+      h("span", { html: ICONES.toque.replace('width="26" height="26"', 'width="64" height="64"').replace('stroke-width="3"', 'stroke-width="2"'), style: "display:flex" }),
+      h("b", null, titre), h("p", { style: "margin:0" }, texte), boutons);
   }
 
   // ---------- Écran : carnet ----------
@@ -598,7 +732,7 @@
   function ecranCarnet() {
     var m = modeleChoisi();
     var mes = carnet.mes;
-    var favoris = RECETTES.filter(function (r) { return ficheSi(r.id).fav; });
+    var favoris = toutes().filter(function (r) { return ficheSi(r.id).fav && !r.perso; });
     var testees = toutes().filter(function (r) { return ficheSi(r.id).testee; });
     var champ = h("input", { type: "text", placeholder: "Prénom", "aria-label": "Prénom d'un membre de la famille", maxlength: "20", autocomplete: "off" });
 
@@ -613,7 +747,7 @@
     function tirage() {
       var aimes = toutes().filter(function (r) {
         var f = ficheSi(r.id), s = score(r.id);
-        return (f.fav || f.testee || s.pour) && s.contre === 0 && C.controler(r, m, C.portionsParDefaut(r, m)).ok;
+        return (f.fav || f.testee || s.pour) && s.contre === 0 && C.controler(r, m, portionsDefaut(r, m)).ok;
       });
       if (!aimes.length) { toast("Ajoute d'abord des recettes au carnet ❤️"); return; }
       var r = aimes[Math.floor(Math.random() * aimes.length)];
@@ -621,35 +755,37 @@
       setTimeout(function () { aller("#/recette/" + encodeURIComponent(r.id)); }, 900);
     }
 
-    var vide = !mes.length && !favoris.length && !testees.length;
+    var onglets = [["mes", "Mes recettes", mes], ["fav", "Favoris", favoris], ["ok", "Réussies", testees]];
+    if (!etat.onglet) etat.onglet = favoris.length && !mes.length ? "fav" : "mes";
+    var ong = onglets.filter(function (o) { return o[0] === etat.onglet; })[0] || onglets[0];
+    var VIDES = {
+      mes: ["Pas encore de recette convertie", "Prends une recette en photo ou colle son texte : elle devient une recette pour ton Cookeo, vérifiée.", h("a", { class: "btn", href: "#/convertir" }, "Convertir une recette")],
+      fav: ["Pas encore de favori", "Touche l'étoile ⭐ sur une recette pour la garder ici.", h("a", { class: "btn", href: "#/" }, "Voir les recettes")],
+      ok: ["Pas encore de recette réussie", "Après la cuisson, dis si c'était réussi : la recette gagne son badge « réussie ».", h("a", { class: "btn clair", href: "#/" }, "Choisir une recette")]
+    };
     afficher(h("div", { class: "ecran avecnav" },
       h("div", { class: "tete" },
-        h("div", { class: "ligne" }, marque(), h("a", { class: "rond", href: "#/reglages", "aria-label": "Réglages" }, icone("reglages"))),
-        h("h1", null, "Notre carnet"),
-        h("p", { class: "soustitre" }, "Vos recettes, vos notes, vos votes. Tout reste sur ce téléphone."),
-        h("button", { class: "btn", type: "button", onclick: tirage }, "🎲 On mange quoi ce soir ?")),
+        marque(),
+        h("h1", null, "Mon carnet"),
+        h("p", { class: "soustitre" }, "Vos recettes, vos notes, vos votes. Tout reste sur ce téléphone.")),
       h("div", { class: "corps" },
+        h("div", { class: "segment", role: "group", "aria-label": "Afficher" }, onglets.map(function (o) {
+          return h("button", { type: "button", "aria-pressed": o[0] === ong[0] ? "true" : "false", onclick: function () { etat.onglet = o[0]; ecranCarnet(); } },
+            o[1], o[2].length ? h("span", { class: "nb" }, String(o[2].length)) : null);
+        })),
+        ong[2].length ? h("div", { class: "grille" }, ong[2].map(vignette)) : dessinVide(VIDES[ong[0]][0], VIDES[ong[0]][1], VIDES[ong[0]][2]),
+        h("button", { class: "btn", type: "button", onclick: tirage }, "🎲 On mange quoi ce soir ?"),
         h("section", { class: "carte" },
           h("h2", null, "La famille"),
           h("p", { class: "note", style: "margin:0 0 10px" }, "Chacun vote 👍 ou 👎 sur les recettes. « On mange quoi ce soir ? » ne propose que les plats que personne n'a refusés."),
-          h("div", { class: "membres" }, carnet.membres.map(function (nom) {
+          h("div", { class: "membres", style: "margin-bottom:10px" }, carnet.membres.map(function (nom) {
             return h("span", { class: "membre" }, nom,
               h("button", { type: "button", "aria-label": "Retirer " + nom, onclick: function () {
                 if (!confirm("Retirer " + nom + " de la famille ? Ses votes ne compteront plus.")) return;
                 carnet.membres = carnet.membres.filter(function (x) { return x !== nom; }); sauver(); ecranCarnet();
               } }, "✕"));
           })),
-          h("form", { class: "ajout-ligne", onsubmit: ajouterMembre }, champ, h("button", { class: "btn petit", type: "submit" }, "Ajouter"))),
-        vide ? h("div", { class: "vide" },
-          h("p", { style: "margin:0 0 12px" }, "Ton carnet est vide. Touche ❤️ sur une recette pour l'y garder, ou convertis ta propre recette."),
-          h("a", { class: "btn", href: "#/convertir" }, "Convertir une recette"),
-          h("a", { class: "btn clair", href: "#/", style: "margin-top:8px" }, "Voir les recettes")) : null,
-        mes.length ? h("section", null, h("h2", { class: "titre-liste" }, "Mes recettes converties (" + mes.length + ")"),
-          h("div", { class: "liste serree" }, mes.map(function (r) { return ficheRecette(r, m); }))) : null,
-        favoris.length ? h("section", null, h("h2", { class: "titre-liste" }, "Nos favorites (" + favoris.length + ")"),
-          h("div", { class: "liste serree" }, favoris.map(function (r) { return ficheRecette(r, m); }))) : null,
-        testees.length ? h("section", null, h("h2", { class: "titre-liste" }, "Réussies chez nous (" + testees.length + ")"),
-          h("div", { class: "liste serree" }, testees.map(function (r) { return ficheRecette(r, m); }))) : null),
+          h("form", { class: "ajout-ligne", onsubmit: ajouterMembre }, champ, h("button", { class: "btn petit", type: "submit" }, "Ajouter")))),
       nav("#/carnet")));
   }
 
@@ -663,8 +799,8 @@
       h("h2", null, "Notre carnet"),
       h("div", { class: "actions" },
         h("button", { type: "button", class: "action" + (f.fav ? " on" : ""), "aria-pressed": f.fav ? "true" : "false", onclick: function () {
-          fiche(r.id).fav = !f.fav; sauver(); toast(!f.fav ? "Gardée dans le carnet ❤️" : "Retirée du carnet"); router();
-        } }, f.fav ? "❤️ Dans le carnet" : "🤍 Garder"),
+          fiche(r.id).fav = !f.fav; sauver(); toast(!f.fav ? "Gardée dans le carnet ⭐" : "Retirée des favoris"); router();
+        } }, f.fav ? "⭐ Dans mes favoris" : "☆ Garder en favori"),
         h("button", { type: "button", class: "action" + (f.testee ? " on vert" : ""), "aria-pressed": f.testee ? "true" : "false", onclick: function () {
           var x = fiche(r.id); x.testee = !f.testee; x.testeeLe = x.testee ? new Date().toISOString().slice(0, 10) : null; sauver(); router();
         } }, f.testee ? "✓ Réussie chez nous" : "On l'a réussie")),
@@ -707,22 +843,32 @@
 
   // ---------- Écran : liste de courses ----------
 
-  function ajouterAuxCourses(r, p) {
+  function ajouterAuxCourses(r, p, sauf) {
     var l = carnet.courses.recettes, deja = false;
-    l.forEach(function (x) { if (x.id === r.id) { x.p = p; deja = true; } });
-    if (!deja) l.push({ id: r.id, p: p });
+    sauf = sauf || [];
+    l.forEach(function (x) { if (x.id === r.id) { x.p = p; x.sauf = sauf; deja = true; } });
+    if (!deja) l.push({ id: r.id, p: p, sauf: sauf });
     sauver();
     toast(deja ? "Liste mise à jour : " + p + " pers. 🛒" : "Ajoutée aux courses pour " + p + " pers. 🛒");
   }
 
   function ecranCourses() {
     var choix = [];
-    carnet.courses.recettes.forEach(function (x) { var r = trouver(x.id); if (r) choix.push({ recette: r, portions: x.p }); });
+    // Ce que la famille a déjà (coché sur la fiche) n'est pas compté.
+    carnet.courses.recettes.forEach(function (x) {
+      var r = trouver(x.id); if (!r) return;
+      var sauf = x.sauf || [];
+      choix.push({ recette: sauf.length ? Object.assign({}, r, { ingredients: r.ingredients.filter(function (i) { return sauf.indexOf(i.nom) < 0; }) }) : r, portions: x.p, sauf: sauf.length });
+    });
     var rayons = K.calculer(choix);
     var co = carnet.courses.coches;
     var champ = h("input", { type: "text", placeholder: "Ajouter un article (pain, lessive…)", "aria-label": "Ajouter un article", autocomplete: "off" });
 
-    function cocher(cle) { co[cle] = !co[cle]; sauver(); ecranCourses(); }
+    function cocher(cle) {
+      co[cle] = !co[cle]; sauver();
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* rien */ }
+      ecranCourses();
+    }
     function article(cle, nom, qte, detail) {
       return h("label", { class: "article" + (co[cle] ? " fait" : "") },
         h("input", { type: "checkbox", checked: !!co[cle], onchange: function () { cocher(cle); } }),
@@ -737,19 +883,25 @@
         .catch(function () { window.prompt("Copie la liste :", t); });
     }
     var vide = !choix.length && !carnet.courses.extras.length;
+    var ajout = h("form", { class: "ajout-ligne", onsubmit: function (e) {
+      e.preventDefault(); var t = champ.value.trim(); if (!t) return;
+      if (carnet.courses.extras.indexOf(t) < 0) carnet.courses.extras.push(t); sauver(); ecranCourses();
+    } }, champ, h("button", { class: "btn petit", type: "submit" }, "Ajouter"));
     afficher(h("div", { class: "ecran avecnav" },
       h("div", { class: "tete" },
-        h("div", { class: "ligne" }, marque(), h("a", { class: "rond", href: "#/reglages", "aria-label": "Réglages" }, icone("reglages"))),
+        marque(),
         h("h1", null, "Liste de courses"),
-        h("p", { class: "soustitre" }, choix.length ? "Pour " + pluriel(choix.length, "recette") + ", quantités calculées par Cooketmoi." : "Ajoute des recettes avec le bouton 🛒 de chaque recette.")),
+        h("p", { class: "soustitre" }, choix.length ? "Pour " + pluriel(choix.length, "recette") + ", quantités calculées par Cooketmoi, rangées par rayon." : "Ajoute des recettes avec le bouton « Ajouter aux courses » de chaque recette.")),
       h("div", { class: "corps" },
+        ajout,
         choix.length ? h("div", { class: "membres" }, choix.map(function (c) {
-          return h("span", { class: "membre" }, h("a", { href: "#/recette/" + encodeURIComponent(c.recette.id) }, c.recette.nom + " · " + c.portions + " pers."),
+          return h("span", { class: "membre" }, h("a", { href: "#/recette/" + encodeURIComponent(c.recette.id) }, c.recette.nom + " · " + c.portions + " pers." + (c.sauf ? " (sans ce que tu as)" : "")),
             h("button", { type: "button", "aria-label": "Retirer " + c.recette.nom + " de la liste", onclick: function () {
               carnet.courses.recettes = carnet.courses.recettes.filter(function (x) { return x.id !== c.recette.id; }); sauver(); ecranCourses();
             } }, "✕"));
         })) : null,
-        vide ? h("div", { class: "vide" }, h("p", { style: "margin:0 0 12px" }, "Ta liste est vide."), h("a", { class: "btn", href: "#/" }, "Choisir des recettes")) : null,
+        vide ? dessinVide("Ta liste est vide", "Choisis des recettes dans ton carnet ou dans les recettes : leurs ingrédients s'ajoutent ici, additionnés et rangés par rayon.",
+          [h("a", { class: "btn", href: "#/carnet" }, "Ouvrir mon carnet"), h("a", { class: "btn clair", href: "#/" }, "Voir les recettes")]) : null,
         rayons.map(function (r) {
           return h("section", { class: "carte rayon" }, h("h2", null, r.rayon),
             r.articles.slice().sort(function (a, b) { return (co[a.cle] ? 1 : 0) - (co[b.cle] ? 1 : 0); }).map(function (a) {
@@ -763,10 +915,6 @@
                 carnet.courses.extras = carnet.courses.extras.filter(function (x) { return x !== e; }); delete co["extra:" + e]; sauver(); ecranCourses();
               } }, "✕"));
           })) : null,
-        h("form", { class: "ajout-ligne", onsubmit: function (e) {
-          e.preventDefault(); var t = champ.value.trim(); if (!t) return;
-          if (carnet.courses.extras.indexOf(t) < 0) carnet.courses.extras.push(t); sauver(); ecranCourses();
-        } }, champ, h("button", { class: "btn petit", type: "submit" }, "Ajouter")),
         choix.length ? h("p", { class: "note", style: "margin:0" }, "L'eau n'est pas comptée. Les épices sans quantité sont à vérifier dans ton placard.") : null,
         !vide ? h("div", { class: "nav2", style: "margin-bottom:12px" },
           h("button", { class: "btn clair", type: "button", onclick: function () {
@@ -837,13 +985,13 @@
 
     afficher(h("div", { class: "ecran avecnav" },
       h("div", { class: "tete" },
-        h("div", { class: "ligne" }, marque(), h("a", { class: "rond", href: "#/reglages", "aria-label": "Réglages" }, icone("reglages"))),
+        marque(),
         h("h1", null, "Convertir une recette"),
         h("p", { class: "soustitre" }, "Une recette normale devient une recette pour ton " + modeleChoisi().nom + ", vérifiée, avec sa liste de courses.")),
       h("div", { class: "corps" },
-        h("div", { class: "nav2" },
-          h("button", { class: "btn", type: "button", onclick: function () { ajout = false; photo.click(); } }, "📷 Photo"),
-          h("button", { class: "btn second", type: "button", onclick: function () { ajout = false; galerie.click(); } }, "🖼️ Captures")),
+        h("div", { class: "entree" },
+          h("button", { class: "btn", type: "button", onclick: function () { ajout = false; photo.click(); } }, h("span", { html: ICONES_NAV.photo, style: "display:flex" }), "Prendre une photo"),
+          h("button", { class: "btn second", type: "button", onclick: function () { ajout = false; galerie.click(); } }, h("span", { style: "font-size:22px;line-height:1" }, "🖼️"), "Choisir des captures")),
         conv.photo && conv.texte ? h("button", { class: "btn clair", type: "button", onclick: function () { ajout = true; galerie.click(); } }, "➕ Ajouter la suite (autre capture ou photo)") : null,
         h("p", { class: "note", style: "margin:0" }, "Recette sur plusieurs captures ? Choisis-les toutes d'un coup, dans l'ordre, ou ajoute-les une par une."),
         photo, galerie, etat,
@@ -854,9 +1002,10 @@
           h("p", null, "Ouvre la page, sélectionne le titre, les ingrédients et les étapes, copie, puis colle ici. Cooketmoi ne va pas chercher les sites lui-même : ta recette reste chez toi."),
           h("p", null, "Astuce : sur iPhone, une photo de recette dans l'appli Photos permet aussi de sélectionner le texte (appui long), puis « Copier ».")),
         h("details", { class: "aide" }, h("summary", null, "Quels plats sont pris en charge ?"),
-          h("p", null, "Ceux dont le temps au Cookeo est recoupé dans au moins 2 sources fiables : mijotés de bœuf, de porc, d'agneau, de veau, de lapin, de poulet ou de dinde ; pâtes ; risottos ; soupes et veloutés."),
-          h("p", null, "Les gâteaux, les poissons et les légumes seuls arriveront plus tard. Cooketmoi préfère refuser plutôt que deviner un temps."))),
-      h("div", { class: "pied", style: "bottom:64px" }, h("button", { class: "btn", type: "button", onclick: suivant }, "Lire la recette")),
+          h("p", null, "Ceux dont le temps au Cookeo est recoupé dans au moins 2 sources fiables (" + Object.keys(REFS.familles).length + " types de plats) :"),
+          h("p", null, "Viandes en sauce (bœuf, porc, agneau, veau, lapin, poulet, dinde, viande hachée) ; pâtes, risottos, riz, lentilles ; poisson sur une sauce ou à la vapeur ; soupes, purée, pommes de terre, carottes, brocoli, ratatouille ; compote, gâteau en moule de 18 cm, fondant, moelleux et crèmes en ramequins."),
+          h("p", null, "Pour les autres plats, Cooketmoi préfère refuser plutôt que deviner un temps."))),
+      h("div", { class: "pied" }, h("button", { class: "btn", type: "button", onclick: suivant }, "Lire la recette")),
       nav("#/convertir")));
   }
 
@@ -1012,9 +1161,29 @@
           carnet.mes.unshift(r);
           fiche(r.id).fav = true;
           sauver(); oublierBrouillon();
-          toast("Convertie et gardée dans le carnet ✓");
-          aller("#/recette/" + encodeURIComponent(r.id));
+          aller("#/converti/" + encodeURIComponent(r.id));
         } }, "Convertir pour mon Cookeo"))));
+  }
+
+  // Écran de réussite après une conversion (vert romarin), avec accès direct à la recette.
+  function ecranConverti(id) {
+    var r = trouver(id);
+    if (!r) return ecranIntrouvable();
+    var m = modeleChoisi();
+    var c = C.controler(r, m, portionsDefaut(r, m));
+    afficher(h("div", { class: "ecran avecnav" },
+      h("div", { class: "succes" },
+        h("div", { class: "rondok", html: ICONES.coche }),
+        h("h1", null, "Recette convertie !"),
+        h("p", { class: "soustitre", style: "font-size:17px" }, r.nom),
+        h("section", { class: "carte recap" },
+          h("div", { class: "point " + (c.ok ? "ok" : "erreur") }, h("i", { "aria-hidden": "true" }, c.ok ? "✓" : "!"), h("span", null, c.ok ? "Contrôles OK pour ton " + m.nom : "À corriger avant de cuisiner : ouvre la recette")),
+          h("div", { class: "point ok", style: "margin-top:8px" }, h("i", { "aria-hidden": "true" }, "✓"), h("span", null, "Gardée dans ton carnet (Mes recettes)")),
+          r.changements && r.changements.length ? h("div", { class: "point alerte", style: "margin-top:8px" }, h("i", { "aria-hidden": "true" }, "!"), h("span", null, pluriel(r.changements.length, "changement") + " pour le Cookeo : tout est expliqué dans la recette")) : null,
+          h("div", { class: "point alerte", style: "margin-top:8px" }, h("i", { "aria-hidden": "true" }, "!"), h("span", null, "« À tester » tant que vous ne l'avez pas réussie"))),
+        h("a", { class: "btn vert", href: "#/recette/" + encodeURIComponent(r.id) }, "Voir la recette"),
+        h("a", { class: "btn clair", href: "#/convertir" }, "Convertir une autre recette")),
+      nav("#/convertir")));
   }
 
   // ---------- Lecture d'une photo, sur le téléphone (Tesseract, sans internet après la 1re fois) ----------
@@ -1224,6 +1393,7 @@
     if (morceaux[0] === "courses") return ecranCourses();
     if (morceaux[0] === "convertir") return morceaux[1] === "verifier" ? ecranVerifier() : ecranConvertir();
     if (morceaux[0] === "reussi") return ecranReussi(morceaux[1]);
+    if (morceaux[0] === "converti") return ecranConverti(morceaux[1]);
     ecranAccueil();
   }
 
@@ -1240,7 +1410,7 @@
   // ---------- Mises à jour (même fonctionnement que les autres applis) ----------
 
   // Version de l'appli : à changer à chaque mise à jour, avec la même valeur dans version.json.
-  var APPV = "2026-12-13.1";
+  var APPV = "2026-12-13.2";
   var SWR = null;
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js?v=" + APPV).then(function (r) { SWR = r; }).catch(function () { /* hors ligne indisponible */ });
@@ -1372,11 +1542,24 @@
 
   function ecranReglages() {
     var m = modeleChoisi();
-    afficher(h("div", { class: "ecran" },
+    var theme = lire("cooketmoi.theme") === "fonte" ? "fonte" : "creme";
+    var pref = parseInt(lire("cooketmoi.portions") || "0", 10) || 0;
+    function choixSeg(valeurs, actuelle, quand) {
+      return h("div", { class: "segment", role: "group" }, valeurs.map(function (v) {
+        return h("button", { type: "button", "aria-pressed": v[0] === actuelle ? "true" : "false", onclick: function () { quand(v[0]); } }, v[1]);
+      }));
+    }
+    afficher(h("div", { class: "ecran avecnav" },
       h("div", { class: "tete" },
-        h("div", { class: "ligne" }, h("a", { class: "rond", href: "#/", "aria-label": "Retour aux recettes" }, icone("retour")), marque()),
+        marque(),
         h("h1", null, "Réglages")),
       h("div", { class: "corps" },
+        h("section", { class: "carte reglage" }, h("h2", { style: "margin:0" }, "Apparence"),
+          choixSeg([["creme", "☀️ Crème farine"], ["fonte", "🌙 Fonte sombre"]], theme, function (v) { ecrire("cooketmoi.theme", v); appliquerTheme(); ecranReglages(); }),
+          h("p", { class: "note", style: "margin:0" }, "Le mode cuisine est toujours sombre : plus lisible près des plaques, écran allumé.")),
+        h("section", { class: "carte reglage" }, h("h2", { style: "margin:0" }, "Nombre de personnes par défaut"),
+          choixSeg([[0, "Auto"], [2, "2"], [4, "4"], [6, "6"]], pref, function (v) { if (v) ecrire("cooketmoi.portions", String(v)); else { try { localStorage.removeItem("cooketmoi.portions"); } catch (e) { /* rien */ } } etat.portions = {}; ecranReglages(); }),
+          h("p", { class: "note", style: "margin:0" }, "« Auto » : le nombre prévu par chaque recette. Si ta cuve est trop petite pour ce nombre, Cooketmoi propose automatiquement le maximum possible.")),
         h("section", { class: "carte reglage" }, h("h2", { style: "margin:0" }, "Mon Cookeo"),
           h("p", { class: "note", style: "margin:0" }, m.nom + " · " + String(m.utile).replace(".", ",") + " L utiles"),
           h("a", { class: "btn clair", href: "#/modele" }, "Changer de modèle")),
@@ -1391,7 +1574,8 @@
         h("section", { class: "carte reglage" }, h("h2", { style: "margin:0" }, "Mise à jour"),
           h("button", { class: "btn clair", type: "button", onclick: function () { chkV(true); } }, "Vérifier les mises à jour"),
           h("p", { class: "note", style: "margin:0" }, "Cooketmoi se met à jour toute seule dès qu'une nouvelle version est publiée.")),
-        h("p", { class: "note", style: "text-align:center;margin:8px 0 24px" }, "Cooketmoi · version " + APPV))));
+        h("p", { class: "note", style: "text-align:center;margin:8px 0 24px" }, "Cooketmoi · version " + APPV, h("br"), "Polices Fraunces et Inter (licence libre SIL OFL)")),
+      nav("#/reglages")));
   }
 
   // Première ouverture : proposer l'installation après le choix du modèle.

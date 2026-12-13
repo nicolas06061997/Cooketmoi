@@ -1,0 +1,5 @@
+Polices livrées avec Cooketmoi (gratuites, utilisables dans une appli, y compris commerciale) :
+- Fraunces, par Undercase Type (Phaedra Charles, Flavia Zimbardi) : SIL Open Font License 1.1
+- Inter, par Rasmus Andersson : SIL Open Font License 1.1
+Texte de la licence : https://openfontlicense.org
+Fichiers tirés de Google Fonts (sous-ensemble latin), le 13 décembre 2026.
