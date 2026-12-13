@@ -1081,6 +1081,13 @@
                autre ? h("div", { class: "choix2" },
                  h("button", { type: "button", class: "btn petit clair", onclick: function () { maj(function () { delete conv.ecarts[cle]; }); } }, "« " + conv.lignes[k].brut + " »"),
                  h("button", { type: "button", class: "btn petit clair", onclick: function () { maj(function () { delete conv.ecarts[cle]; conv.lignes[k].brut = autre; }); } }, "« " + autre + " »")) : null,
+               l.remplacer ? h("div", { class: "rapides" }, l.remplacer.map(function (c) {
+                 return h("button", { type: "button", class: "btn petit", onclick: function () { maj(function () {
+                   if (conv.ecarts) delete conv.ecarts[cle];
+                   if (conv.douteux) delete conv.douteux[cle];
+                   conv.lignes[k].brut = c[1]; conv.lignes[k].poids = null;
+                 }); } }, c[0]);
+               })) : null,
                conv.douteux && conv.douteux[cle] && !autre ? h("button", { type: "button", class: "btn petit clair", onclick: function () { maj(function () { delete conv.douteux[cle]; }); } }, "C'est correct") : null,
                poids ? h("div", { class: "rangee" }, h("span", { class: "etiquette" }, enCl ? "Quantité (cl) :" : "Poids (g) :"), poids) : null,
                poids && choixRapides ? h("div", { class: "rapides" }, choixRapides.map(function (c) {
@@ -1410,7 +1417,7 @@
   // ---------- Mises à jour (même fonctionnement que les autres applis) ----------
 
   // Version de l'appli : à changer à chaque mise à jour, avec la même valeur dans version.json.
-  var APPV = "2026-12-13.2";
+  var APPV = "2026-12-13.3";
   var SWR = null;
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js?v=" + APPV).then(function (r) { SWR = r; }).catch(function () { /* hors ligne indisponible */ });

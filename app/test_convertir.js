@@ -116,5 +116,23 @@ verifier(t1[0] === "Faire revenir l'oignon dans l'huile.", "Phrase normale modif
 var lt = V.lireTexte("Chili\nIngrédients\n500 g\nboeuf haché\n1\noignon\nPréparation\nÉtape 1\nCuire.");
 verifier(lt.ingredients.join("|") === "500 g boeuf haché|1 oignon" && lt.etapes.join("|") === "Cuire.", "Lignes quantité / nom : " + JSON.stringify(lt));
 
+// Recette recopiée à la main (retour du 13 décembre 2026) : unités absentes, gestes au milieu des ingrédients,
+// nombre glissé en fin de ligne, deux ingrédients sur une ligne, « huile ou beurre », titre sans le mot « gâteau ».
+var maman = V.lireTexte("Pomme\n\n3 œufs\n200 sucre\nFouetter 3 min\n200 lait\n100 huile ou beurre fondu   270\nfarine tamisée, pincee sel\n1 levure\n2 pommes morceaux\nCannelle\nFour 180 dg 40 min chaleur tournante");
+verifier(maman.ingredients.join("|") === "3 œufs|200 sucre|200 lait|100 huile ou beurre fondu|270 farine tamisée|pincee sel|1 levure|2 pommes morceaux|Cannelle", "Recette de maman, lignes : " + maman.ingredients.join("|"));
+verifier(maman.etapes.join("|") === "Fouetter 3 min|Four 180 dg 40 min chaleur tournante", "Recette de maman, étapes : " + maman.etapes.join("|"));
+var su = V.lireLigne("200 sucre");
+verifier(su.doutes.length && su.remplacer && su.remplacer[0][1] === "200 g de sucre" && !su.tailles, "« 200 sucre » : choix 200 g / 200 ml attendu");
+verifier(V.lireLigne("200 lait").remplacer[0][0] === "200 ml", "« 200 lait » : 200 ml proposé d'abord");
+verifier(V.lireLigne(V.lireLigne("200 sucre").remplacer[0][1]).g === 200, "Après le choix, 200 g de sucre lus");
+var ou = V.lireLigne("100 huile ou beurre fondu");
+verifier(ou.remplacer && ou.remplacer[1][1] === "100 beurre fondu", "« huile ou beurre fondu » : choix attendu");
+verifier(V.lireLigne("100 huile").remplacer[0][1] === "100 ml d'huile", "« 100 huile » → 100 ml d'huile");
+verifier(V.familles(maman.titre, maman.ingredients.map(function (x) { return V.lireLigne(x); }))[0].cle === "gateau", "Farine + levure + œufs : gâteau");
+verifier(!V.familles("Crêpes", ["250 g de farine", "3 oeufs", "1 sachet de levure"].map(function (x) { return V.lireLigne(x); })).some(function (f) { return f.cle === "gateau"; }), "Des crêpes ne sont pas un gâteau");
+verifier(V.lireTexte("Test\n1,2 kg de paleron\nSel, poivre").ingredients.join("|") === "1,2 kg de paleron|Sel, poivre", "Virgule d'un nombre ou « Sel, poivre » coupés à tort");
+verifier(V.lireTexte("Test\n1 boîte de tomates (400 g)\n2 oignons").ingredients.join("|") === "1 boîte de tomates (400 g)|2 oignons", "Ligne normale modifiée");
+["12 champignons", "2 c. à soupe de sucre", "200 g de sucre"].forEach(function (t) { verifier(!V.lireLigne(t).doutes.length, "Doute inutile : " + t); });
+
 if (erreurs.length) { console.log(erreurs.join("\n")); process.exit(1); }
 console.log("TOUT EST CONFORME");

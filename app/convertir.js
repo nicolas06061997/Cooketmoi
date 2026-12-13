@@ -81,6 +81,8 @@
   var RIZ = /\briz\b/;
   var GONFLE = /\briz\b|lentille|pois chiche|pois cass|haricots? (blancs?|rouges?|secs?|noirs?)|flageolet|feves? seches?|quinoa|boulgour|semoule|orge|epeautre|sarrasin|legumes? deshydrat/;
   var AROMATES = /\b(oignons?|echalotes?|ail|lardons?|chorizo|bacon|poitrine fumee|gingembre frais)\b/;
+  // Ingrédients qui se pèsent ou se mesurent, jamais à la pièce : « 200 sucre » veut dire 200 g ou 200 ml, à confirmer.
+  var VRAC = /\b(sucre|cassonade|vergeoise|farine|maizena|fecule|lait|huile|beurre|margarine|creme|eau|chocolat|cacao|poudre|amandes? en poudre|noix de coco|riz|pates|semoule|fromage|parmesan|gruyere|emmental|viande|hache|bouillon|vin|miel|confiture|yaourt|compote|polenta|flocons|avoine|lentilles|quinoa|boulgour|chapelure|sirop|rhum|jus|biere|cidre|lardons|mascarpone|ricotta|fromage blanc|sucre glace|pepites)\b/;
   var HUILE = /\b(huile|beurre|matiere grasse)\b/;
 
   // Ce qui ne désigne pas la viande principale (« bouillon de bœuf », « fond de veau »…).
@@ -115,7 +117,9 @@
     { cle: "brocoli", titre: /\bbrocolis?\b/ },
     { cle: "ratatouille", titre: /ratatouille|legumes du soleil|piperade|tian|caponata/ },
     { cle: "compote", titre: /\bcompotee?s?\b/ },
-    { cle: "gateau", titre: /\b(gateau|cake|quatre.quarts|marbre|savarin|brioche|banana bread|pain d'epices)\b/, titreSauf: /fondant|moelleux|coulant/ },
+    { cle: "gateau", titre: /\b(gateau|cake|quatre.quarts|marbre|savarin|brioche|banana bread|pain d'epices)\b/, titreSauf: /fondant|moelleux|coulant|crepes?|pancakes?|gaufres?|beignets?|muffins?|cookies?|biscuits?|pizza|\bpain\b(?! d'epices)|blinis?|clafoutis|quiche|tarte|madeleines?|financiers?|cannel/,
+      // Sans le mot « gâteau » dans le titre (« Pomme », « Recette de maman ») : farine + levure + œufs = pâte à gâteau.
+      ing: /^(?=[\s\S]*\bfarine\b)(?=[\s\S]*\blevure\b)(?=[\s\S]*\boeufs?\b)/ },
     { cle: "fondant", titre: /\bfondant\b|\bbrownies?\b/ },
     { cle: "moelleux", titre: /\b(moelleux|coulant|mi-cuit)\b/ },
     { cle: "cremes", titre: /\bcremes? (caramel|renversees?|aux oeufs|vanille|brulees?|dessert)|\bflans?\b|\bpots? de creme/ }
@@ -219,6 +223,16 @@
       else r.doutes.push("Le nombre « " + n + " » n'a pas été compris : réécris la ligne plus simplement (ex. « 400 g de tomates »).");
     });
 
+    // « huile ou beurre fondu » : deux ingrédients possibles, la famille choisit d'un toucher (on ne choisit pas à sa place).
+    var mou = r.nom.match(/^(.+?)\s+ou\s+(?!(?:plus|moins|selon|autre|equivalent|similaire|au choix|bien)\b)(.+)$/i);
+    if (mou && mou[1].length >= 3 && mou[2].length >= 3) {
+      var avantOu = texte.slice(0, texte.length - r.nom.length);
+      var a1 = mou[1].trim(), a2 = mou[2].trim().replace(/^(de |d'|du |des )/i, "");
+      r.doutes.push("« " + a1 + " » ou « " + a2 + " » : lequel utilises-tu ? Touche ton choix.");
+      r.remplacer = [[a1, avantOu + a1], [a2, avantOu + a2]];
+      return finir(r);
+    }
+
     // Nature de l'ingrédient
     var estEpice = EPICES.test(apresQte.split(/ (pique|piquee|avec|et|ou|garni de) /)[0]) && !/\b(poivron|piment(s)? (vert|rouge|doux)s?)\b/.test(nom) && r.unite !== "g" || /^(sel|poivre|sel et poivre|sel, poivre)\b/.test(nom);
     if (/^sel\b/.test(nom)) r.type = "assaisonnement";
@@ -269,6 +283,15 @@
       r.doutes.push(AMBIGUES[u]); r.demandePoids = true;
     } else if (r.type === "epice" || r.type === "assaisonnement" || /^(feuille|brin|branche|bouquet)$/.test(u) && EPICES.test(apresQte)) {
       r.g = null;
+    } else if (r.unite === "pièce" && r.qte >= 5 && VRAC.test(nom)) {
+      // « 200 sucre », « 200 lait » : l'unité manque. 200 sucres n'existent pas : on demande g ou ml d'un toucher.
+      var nb = String(r.qte).replace(".", ",");
+      var sansNb = texte.replace(/^\s*\d+(?:[.,]\d+)?\s*/, "");
+      var liq = r.type === "liquide" || r.type === "creme" || /\b(huile|sirop|rhum|jus|vin|biere|cidre)\b/.test(nom);
+      var de = /^[aeiouyhéèêâîôœ]/i.test(sansNb) ? "d'" : "de ";
+      var choix = [[nb + " g", nb + " g " + de + sansNb], [nb + " ml", nb + " ml " + de + sansNb]];
+      r.doutes.push("« " + nb + " » quoi ? L'unité manque : touche " + (liq ? nb + " ml ou " + nb + " g." : nb + " g ou " + nb + " ml."));
+      r.remplacer = liq ? [choix[1], choix[0]] : choix;
     } else {
       var p = null;
       for (var j = 0; j < PIECES.length; j++) if (PIECES[j][0].test(nom + (u === "gousse" ? " gousse d'ail" : ""))) { p = PIECES[j][1]; break; }
@@ -320,10 +343,34 @@
     return /^(sel|poivre|sel et poivre|sel, poivre|huile|persil|thym|laurier|bouquet garni)\b/.test(s) || l.length < 40 && !/[.!?]$/.test(l) && !/\b(faire|faites|ajouter|ajoutez|verser|versez|cuire|laisser|mettre|mettez|servir|couper|coupez|eplucher|melanger)\b/.test(s);
   }
 
+  // Une ligne qui commence par un geste (« Fouetter 3 min », « Four 180° 40 min ») est une étape, pas un ingrédient.
+  var GESTE = /^(fouetter|fouettez|melanger|melangez|ajouter|ajoutez|verser|versez|cuire|faire|faites|laisser|laissez|mettre|mettez|enfourner|enfournez|prechauffer|prechauffez|battre|battez|incorporer|incorporez|reserver|reservez|servir|servez|couper|coupez|eplucher|epluchez|tamiser|tamisez|beurrer|beurrez|chauffer|chauffez|porter|portez|egoutter|egouttez|mixer|mixez|etaler|etalez|deposer|deposez|remuer|remuez|monter|montez|blanchir|blanchissez|preparer|preparez|disposer|disposez|saupoudrer|saupoudrez|parsemer|parsemez|napper|nappez|dorer|retourner|retournez|demouler|demoulez|garnir|garnissez|repartir|repartissez|assaisonner|assaisonnez|saler|salez|poivrer|poivrez|emincer|emincez|hacher|hachez|rincer|rincez|couvrir|couvrez|fermer|fermez|lancer|lancez|programmer|programmez|attendre|attendez|decouper|decoupez|delayer|delayez|fariner|farinez|badigeonner|badigeonnez|arroser|arrosez|refroidir|reduire|reduisez|filmer|filmez|presser|pressez|raper|rapez|puis|ensuite|enfin|four|au four|cuisson|thermostat|th\.? ?\d)\b/;
+  // Nombre seul en fin de ligne (« 100 huile ou beurre fondu 270 ») : il appartient à la ligne suivante (retour à la ligne mal placé).
+  var NOMBRE_FIN = /^(.*\S)\s+(\d+(?:[.,]\d+)?)$/;
+  // Après une virgule, un deuxième ingrédient avec sa quantité (« farine tamisée, pincée sel »).
+  var APRES_VIRGULE = /^(\d|[½¼¾]|une? |pincee|une pincee|c\.? ?a|cuill|noix de|filet d)/;
+
   var QTE_SEULE = /^(\d+(?:[.,]\d+)?|[½¼¾]|\d+\/\d+|\d+ [½¼¾])\s*(g|gr|grammes?|kg|mg|cl|ml|dl|l|litres?|c\.? ?a\.? ?(s|c|soupe|cafe)|cuilleres? a (soupe|cafe)|cas|cac|pincees?|boites?|sachets?|pots?|briques?|verres?|tranches?|gousses?|brins?|bottes?|feuilles?|cubes?|tasses?)?\.?$/;
 
   function lireTexte(texte) {
     var brutes = String(texte || "").split(/\r?\n/).map(nettoyer).filter(function (l) { return l && !/^etape\s*\d+\s*:?$/i.test(sa(l)); });
+    // Recettes recopiées à la main (« le cahier de maman ») : nombre glissé en fin de ligne, deux ingrédients sur une ligne.
+    for (var b = 0; b < brutes.length - 1; b++) {
+      var mf = brutes[b].match(NOMBRE_FIN), nx = brutes[b + 1];
+      if (mf && RE_QTE.test(sa(brutes[b])) && !GESTE.test(sa(brutes[b])) && !/^[\d½¼¾]/.test(nx) && !GESTE.test(sa(nx)) && !TITRE_ING.test(nx) && !TITRE_ETAPES.test(nx)) {
+        brutes[b] = mf[1]; brutes[b + 1] = mf[2] + " " + nx;
+      }
+    }
+    brutes = [].concat.apply([], brutes.map(function (l) {
+      if (l.length > 80 || GESTE.test(sa(l)) || /[.!?]$/.test(l)) return [l];
+      var morceaux = l.split(/\s*,(?!\d)\s*/); // jamais dans un nombre (« 1,2 kg »)
+      if (morceaux.length < 2) return [l];
+      var out = [morceaux[0]];
+      for (var m = 1; m < morceaux.length; m++) {
+        if (APRES_VIRGULE.test(sa(morceaux[m]))) out.push(morceaux[m]); else out[out.length - 1] += ", " + morceaux[m];
+      }
+      return out;
+    }));
     // Sites et applis qui mettent la quantité sur une ligne et l'ingrédient sur la suivante (« 400 g » puis « spaghetti ») :
     // on recolle les deux lignes, exactement comme elles sont écrites.
     var lignes = [];
@@ -341,6 +388,7 @@
       var l = lignes[i];
       if (TITRE_ING.test(l)) { mode = "ing"; var apres = l.replace(TITRE_ING, "").replace(/^[^:]*:/, "").trim(); if (apres && RE_QTE.test(sa(apres))) res.ingredients.push(apres); continue; }
       if (TITRE_ETAPES.test(l)) { mode = "etapes"; continue; }
+      if (GESTE.test(sa(l))) { res.etapes.push(l.replace(/^\d+\s*[.)]\s*/, "")); continue; }
       if (/^(pour|portions?|parts?)\s*:?\s*\d+|^\d+\s*(personnes?|portions?|parts?)\s*$|^(temps|preparation|cuisson|difficulte|cout)\s*:/i.test(sa(l))) continue;
       if (mode === "ing" && /:\s*$/.test(l) && !/\d/.test(l)) continue; // « Pour la sauce : »
       if (mode === "ing" && ressembleIngredient(l)) res.ingredients.push(l);
