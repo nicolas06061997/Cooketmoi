@@ -47,7 +47,7 @@
   function liquideDebut(ingredients, f) {
     var ml = 0;
     ingredients.forEach(function (i) {
-      if (i.type === "liquide" && i.quand === "debut" && i.ml) ml += i.ml * facteur(i, f);
+      if (i.type === "liquide" && i.quand === "debut" && i.ml && !i.moule) ml += i.ml * facteur(i, f);
     });
     return ml;
   }
@@ -106,8 +106,18 @@
     else ajouter("ok", tv);
 
     ing.forEach(function (i) {
-      if (i.type === "creme" && i.quand === "debut") ajouter("alerte", "Crème avant la pression : risque de débordement");
+      if (i.type === "creme" && i.quand === "debut" && !i.moule) ajouter("alerte", "Crème avant la pression : risque de débordement");
     });
+
+    // Gâteau : la pâte doit tenir dans un moule de 18 cm (panier vapeur), rempli à moitié.
+    if (recette.moule_max_g) {
+      var pate = 0;
+      ing.forEach(function (i) { if (i.moule) pate += (i.g || i.ml || 0) * facteur(i, f); });
+      var tp = "Pâte : environ " + Math.round(pate / 10) * 10 + " g pour un moule de 18 cm (" + recette.moule_max_g + " g au plus)";
+      if (pate > recette.moule_max_g * 1.1) ajouter("erreur", tp);
+      else if (pate > recette.moule_max_g) ajouter("alerte", tp);
+      else ajouter("ok", tp);
+    }
 
     var erreurs = lignes.filter(function (l) { return l.niveau === "erreur"; });
     var alertes = lignes.filter(function (l) { return l.niveau === "alerte"; });

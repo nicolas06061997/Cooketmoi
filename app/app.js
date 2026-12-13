@@ -881,13 +881,15 @@
     var cands = V.familles(conv.titre || "", actives);
     if (conv.famille && conv.famille !== "autre" && !REFS.familles[conv.famille]) conv.famille = null;
     // Choix fait d'office seulement s'il n'y a pas d'hésitation : un seul type, ou un plat de pâtes, de risotto ou une soupe.
-    if (!conv.famille && cands.length && (cands.length === 1 || /^(pates|risotto|soupe)$/.test(cands[0].cle))) conv.famille = cands[0].cle;
+    if (!conv.famille && cands.length && (cands.length === 1 || /^(pates|risotto|soupe)$/.test(cands[0].cle) ||
+        cands[0].parTitre && !cands.slice(1).some(function (c) { return c.parTitre; }))) conv.famille = cands[0].cle;
     var nbDoutes = actives.reduce(function (s, l) { return s + (l.doutes.length ? 1 : 0); }, 0);
-    var manque = [];
-    if (!conv.titre || !conv.titre.trim()) manque.push("le nom du plat");
-    if (!conv.portions) manque.push("le nombre de personnes");
-    if (!actives.length) manque.push("les ingrédients");
-    if (!conv.famille) manque.push("le type de plat");
+    var manque = [], cibles = [];
+    if (!conv.titre || !conv.titre.trim()) { manque.push("le nom du plat"); cibles.push("v-nom"); }
+    if (!conv.portions) { manque.push("le nombre de personnes"); cibles.push("v-pers"); }
+    if (!actives.length) { manque.push("les ingrédients"); cibles.push("v-ing"); }
+    if (!conv.famille) { manque.push("le type de plat"); cibles.push("v-fam"); }
+    function montrer(id) { var e = document.getElementById(id); if (e) { e.scrollIntoView({ behavior: "smooth", block: "center" }); e.classList.add("clignote"); setTimeout(function () { e.classList.remove("clignote"); }, 1600); } }
     var doitComparer = !!conv.photo; // la double vérification sert à contrôler la lecture d'une photo
     var bloque = nbDoutes || manque.length || conv.famille === "autre" || (doitComparer && !conv.compare);
 
@@ -912,7 +914,8 @@
       var poids = null;
       var enCl = l.type === "liquide" || l.eauSansQte || /^(verre|brique|tasse|bol)$/.test(l.unite);
       var choixRapides = { "boîte": [["400 g", 400], ["800 g", 800]], brique: [["20 cl", 200], ["50 cl", 500], ["1 L", 1000]],
-        pot: [["125 g", 125], ["200 g", 200], ["500 g", 500]], verre: [["10 cl", 100], ["15 cl", 150], ["20 cl", 200]] }[l.unite];
+        pot: [["125 g", 125], ["200 g", 200], ["500 g", 500]], verre: [["10 cl", 100], ["15 cl", 150], ["20 cl", 200]] }[l.unite] ||
+        (l.tailles ? [["Petit (" + l.tailles[0] + " g)", l.tailles[0]], ["Moyen (" + l.tailles[1] + " g)", l.tailles[1]], ["Gros (" + l.tailles[2] + " g)", l.tailles[2]]] : null);
       if (l.demandePoids || conv.lignes[k].poids) {
         var vu = conv.lignes[k].poids ? (enCl ? conv.lignes[k].poids / 10 : conv.lignes[k].poids) : "";
         poids = h("input", { type: "number", inputmode: "decimal", min: "1", max: "5000", step: "any", value: vu, "aria-label": (enCl ? "Quantité en cl pour " : "Poids en grammes pour ") + l.nom, placeholder: enCl ? "cl" : "g" });
@@ -937,12 +940,15 @@
     });
 
     var listeFam = cands.length ? cands : [];
-    var toutesFam = Object.keys(REFS.familles).map(function (c) { var d = REFS.familles[c]; return { cle: c, min: d.min, label: d.label, plage: d.plage }; });
+    var toutesFam = Object.keys(REFS.familles).map(function (c) { var d = REFS.familles[c]; return { cle: c, min: d.min, label: d.label, plage: d.plage, genre: d.genre }; });
+    var GROUPES = [["Viandes en sauce", /^(mijote|hache)$/], ["Pâtes, riz, lentilles", /^(pates|risotto|riz|lentilles)$/], ["Poisson", /^(poisson|saumon)/],
+      ["Soupes et légumes", /^(soupe|vapeur|puree|legumes|legumes_sauce)$/], ["Desserts", /^(compote|gateau|ramequins)$/]];
+    function groupe(f) { var g = GROUPES.filter(function (x) { return x[1].test(f.cle); })[0] || GROUPES.filter(function (x) { return x[1].test(f.genre); })[0]; return g ? g[0] : "Autres"; }
     function radio(f) {
       return h("label", { class: "choix" },
         h("input", { type: "radio", name: "famille", checked: conv.famille === f.cle, onchange: function () { maj(function () { conv.famille = f.cle; }); } }),
         h("div", { class: "txt" }, h("div", { class: "nom" }, f.cle === "autre" ? "Autre chose" : f.label.charAt(0).toUpperCase() + f.label.slice(1)),
-          h("div", { class: "info" }, f.cle === "autre" ? "Pas encore pris en charge" : f.min + " min sous pression (sources : " + f.plage + ")")));
+          h("div", { class: "info" }, f.cle === "autre" ? "Pas encore pris en charge" : f.min + " min " + (/vapeur|puree/.test(f.genre || (REFS.familles[f.cle] || {}).genre) ? "à la vapeur" : "sous pression") + " (sources : " + f.plage + ")")));
     }
     var proches = conv.famille === "autre" ? RECETTES.filter(function (r) {
       var mots = V.sa(conv.titre || "").split(/[^a-z]+/).filter(function (w) { return w.length > 3; });
@@ -955,24 +961,34 @@
         h("h1", null, "Vérifie la lecture"),
         h("p", { class: "soustitre" }, "Rien n'est deviné : chaque doute doit être corrigé avant de convertir.")),
       h("div", { class: "corps" },
-        h("section", { class: "carte" }, h("label", { class: "etiquette" }, "Nom du plat"), titre,
-          h("div", { class: "etiquette", style: "margin-top:12px" }, "Recette prévue pour"),
+        h("section", { class: "carte", id: "v-nom" }, h("label", { class: "etiquette" }, "Nom du plat"), titre),
+        h("section", { class: "carte" + (conv.portions ? "" : " a-remplir"), id: "v-pers" },
+          h("div", { class: "etiquette" }, conv.portions ? "Recette prévue pour" : "⚠ Pour combien de personnes est cette recette ?"),
           h("div", { class: "pas", role: "group", "aria-label": "Nombre de personnes de la recette d'origine" },
             h("button", { type: "button", "aria-label": "Une personne de moins", onclick: function () { maj(function () { conv.portions = Math.max(1, (conv.portions || 2) - 1); }); } }, "−"),
             h("b", null, conv.portions ? conv.portions + " pers." : "?"),
             h("button", { type: "button", "aria-label": "Une personne de plus", onclick: function () { maj(function () { conv.portions = Math.min(12, (conv.portions || 0) + 1); }); } }, "+")),
-          !conv.portions ? h("div", { class: "doutes" }, "⚠ Le nombre de personnes n'est pas indiqué : choisis-le.") : null),
-        h("section", { class: "carte" }, h("h2", null, "Ingrédients (" + actives.length + ")"),
+          !conv.portions ? [h("div", { class: "doutes" }, "La recette ne le dit pas. Regarde la recette d'origine (« pour 4 », « 6 parts »…), sinon choisis le nombre de personnes qu'elle nourrit d'habitude."),
+            h("div", { class: "rapides" }, [2, 4, 6, 8].map(function (n) { return h("button", { type: "button", class: "btn petit clair", onclick: function () { maj(function () { conv.portions = n; }); } }, n + " pers."); }))] : null),
+        h("section", { class: "carte", id: "v-ing" }, h("h2", null, "Ingrédients (" + actives.length + ")"),
           nbDoutes ? h("p", { class: "alerte-txt" }, pluriel(nbDoutes, "ligne") + " à corriger") : actives.length ? h("p", { class: "ok-txt" }, "Toutes les lignes sont comprises ✓") : null,
           lignes,
           h("button", { type: "button", class: "lien", style: "color:var(--rouge)", onclick: function () { maj(function () { conv.lignes.push({ brut: "", poids: null }); }); } }, "+ Ajouter un ingrédient oublié")),
-        h("section", { class: "carte" }, h("h2", null, "Type de plat"),
+        h("section", { class: "carte", id: "v-fam" }, h("h2", null, "Type de plat"),
           h("p", { class: "note", style: "margin:0 0 8px" }, "Le temps de cuisson vient de ce choix : il est recoupé dans au moins 2 recettes Cookeo fiables."),
           listeFam.map(radio),
           h("details", { class: "aide", open: !cands.length || null }, h("summary", null, cands.length ? "Ce n'est pas ça ?" : "Choisis le type de plat"),
-            toutesFam.filter(function (f) { return !listeFam.some(function (x) { return x.cle === f.cle; }); }).map(radio), radio({ cle: "autre" })),
+            GROUPES.map(function (g) {
+              var fs = toutesFam.filter(function (f) { return groupe(f) === g[0] && !listeFam.some(function (x) { return x.cle === f.cle; }); });
+              return fs.length ? [h("div", { class: "etiquette", style: "margin:12px 0 4px" }, g[0]), fs.map(radio)] : null;
+            }), h("div", { class: "etiquette", style: "margin:12px 0 4px" }, "Rien ne correspond"), radio({ cle: "autre" })),
           conv.famille === "autre" ? h("div", { class: "ctrl ko" }, h("h2", null, "Pas encore pris en charge"),
-            h("p", { style: "margin:0" }, "Aucun temps Cookeo recoupé dans 2 sources fiables pour ce plat : Cooketmoi préfère ne pas deviner."),
+            h("p", { style: "margin:0" }, "Pour ce plat, Cooketmoi n'a pas encore trouvé de temps Cookeo confirmé par 2 sources fiables. Il préfère ne pas deviner : un mauvais temps, c'est un plat raté ou brûlé."),
+            h("p", { style: "margin:8px 0 0" }, "Ce que tu peux faire :"),
+            h("ul", { style: "margin:4px 0 0;padding-left:20px" },
+              h("li", null, "Regarde la liste « Ce n'est pas ça ? » juste au-dessus : ton plat ressemble peut-être à l'un d'eux (un sauté de porc → l'échine de porc, un poulet basquaise → les cuisses de poulet…)."),
+              h("li", null, "Cherche un plat proche dans les recettes de Cooketmoi (onglet Recettes)."),
+              h("li", null, "Garde ta recette au four ou à la casserole pour cette fois.")),
             proches.length ? [h("p", { style: "margin:8px 0 0" }, "Recettes proches dans la bibliothèque :"), proches.map(function (r) { return h("a", { class: "lien", href: "#/recette/" + encodeURIComponent(r.id) }, r.nom); })] : null) : null),
         conv.etapes && conv.etapes.length ? h("details", { class: "aide" }, h("summary", null, "Étapes de la recette d'origine (" + conv.etapes.length + ")"),
           h("ol", null, conv.etapes.map(function (e) { return h("li", null, e); })),
@@ -980,10 +996,17 @@
         !doitComparer ? null : h("label", { class: "choix" },
           h("input", { type: "checkbox", checked: !!conv.compare, onchange: function () { maj(function () { conv.compare = !conv.compare; }); } }),
           h("div", { class: "txt" }, h("div", { class: "nom" }, "J'ai comparé chaque ligne avec la photo"), h("div", { class: "info" }, "Obligatoire après une photo : la lecture peut se tromper."))),
-        manque.length ? h("p", { class: "alerte-txt", style: "margin:0" }, "Il manque : " + manque.join(", ") + ".") : null),
+        manque.length ? h("p", { class: "alerte-txt", style: "margin:0" }, "Il manque : ", manque.map(function (m, i) {
+          return [i ? ", " : "", h("button", { type: "button", class: "lien", style: "color:inherit;font:inherit;text-decoration:underline;padding:0", onclick: function () { montrer(cibles[i]); } }, m)];
+        }), " (touche pour y aller).") : null),
       h("div", { class: "pied" },
         h("button", { class: "btn", type: "button", "aria-disabled": bloque ? "true" : null, onclick: function () {
-          if (bloque) { toast(nbDoutes ? "Corrige d'abord les lignes en rouge" : manque.length ? "Il manque : " + manque[0] : conv.famille === "autre" ? "Ce plat n'est pas encore pris en charge" : "Coche « J'ai comparé chaque ligne avec la photo »"); return; }
+          if (bloque) {
+            toast(nbDoutes ? "Corrige d'abord les lignes en rouge" : manque.length ? "Il manque : " + manque[0] : conv.famille === "autre" ? "Ce plat n'est pas encore pris en charge" : "Coche « J'ai comparé chaque ligne avec la photo »");
+            var ko = document.querySelector(".ligne-ing.ko");
+            if (nbDoutes && ko) { ko.scrollIntoView({ behavior: "smooth", block: "center" }); } else if (cibles.length) montrer(cibles[0]);
+            return;
+          }
           var r = V.construire({ titre: conv.titre.trim(), portions: conv.portions, ingredients: actives, etapes: conv.etapes || [], texte: conv.texte }, conv.famille);
           carnet.mes = carnet.mes.filter(function (x) { return x.id !== r.id; });
           carnet.mes.unshift(r);
@@ -1217,7 +1240,7 @@
   // ---------- Mises à jour (même fonctionnement que les autres applis) ----------
 
   // Version de l'appli : à changer à chaque mise à jour, avec la même valeur dans version.json.
-  var APPV = "2026-12-09.7";
+  var APPV = "2026-12-13.1";
   var SWR = null;
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js?v=" + APPV).then(function (r) { SWR = r; }).catch(function () { /* hors ligne indisponible */ });

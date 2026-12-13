@@ -42,7 +42,42 @@ Object.keys(cas).forEach(function (cle) {
     verifier(c.ok, cle + " bloquée sur " + m.nom + " : " + c.erreurs.map(function (e) { return e.texte; }).join(", "));
   });
 });
-verifier(!V.familles("Gâteau au yaourt", lire("Gâteau au yaourt\n3 oeufs\n200 g de farine").ingredients).length, "Un gâteau ne doit pas être converti");
+// Nouvelles familles : détection, construction, aucune erreur sur les modèles 6 L
+var cas2 = {
+  riz: ["Riz basmati\nPour 4\n300 g de riz basmati\nSel", "Sous pression"],
+  lentilles_vertes: ["Lentilles vertes\nPour 4\n300 g de lentilles vertes\n1 oignon\n2 carottes\n1 c. à café de sel", "Sous pression"],
+  lentilles_corail: ["Dahl de lentilles corail\nPour 4\n250 g de lentilles corail\n1 oignon\n400 ml de lait de coco\n1 c. à café de curry", "Sous pression"],
+  hache: ["Chili con carne\nPour 4\n500 g de bœuf haché\n1 oignon\n1 boîte de tomates concassées (400 g)\n1 boîte de haricots rouges égouttés (400 g)\n1 c. à café de cumin", "Sous pression"],
+  poisson_sauce: ["Cabillaud à la tomate\nPour 4\n4 pavés de cabillaud (600 g)\n1 oignon\n1 boîte de tomates concassées (400 g)", "Sous pression"],
+  puree: ["Purée maison\nPour 4\n1 kg de pommes de terre\n20 cl de lait\n50 g de beurre", "Vapeur"],
+  ratatouille: ["Ratatouille\nPour 4\n2 courgettes\n1 aubergine\n2 poivrons\n1 oignon\n4 tomates\n2 c. à soupe d'huile d'olive", "Sous pression"],
+  compote: ["Compote de pommes\nPour 6\n1 kg de pommes\n50 g de sucre", "Sous pression"],
+  gateau: ["Gâteau au yaourt\nPour 6\n1 pot de yaourt nature (125 g)\n3 oeufs\n200 g de farine\n150 g de sucre\n5 cl d'huile\n1 sachet de levure (11 g)", "Sous pression"],
+  cremes: ["Crème caramel\nPour 4\n50 cl de lait\n3 oeufs\n80 g de sucre", "Sous pression"]
+};
+Object.keys(cas2).forEach(function (cle) {
+  var L = lire(cas2[cle][0]);
+  verifier(L.ingredients.every(function (l) { return !l.doutes.length; }), cle + " : doutes inattendus " + L.ingredients.filter(function (l) { return l.doutes.length; }).map(function (l) { return l.brut; }).join(" / "));
+  var f = V.familles(L.titre, L.ingredients);
+  verifier(f.length && f[0].cle === cle, cle + " : famille trouvée = " + (f[0] && f[0].cle));
+  if (!f.length || f[0].cle !== cle) return;
+  var r = V.construire(L, cle);
+  verifier(r.etapes.some(function (e) { return e.mode === cas2[cle][1] && e.duree_min === f[0].min; }), cle + " : temps " + cas2[cle][1] + " absent");
+  verifier(r.ingredients.every(function (i) { return i.moule || i.type !== "creme" || i.quand === "fin"; }), cle + " : crème avant la pression");
+  C.MODELES.filter(function (m) { return !m.mini; }).forEach(function (m) {
+    var c = C.controler(r, m, C.portionsParDefaut(r, m));
+    verifier(c.ok, cle + " bloquée sur " + m.nom + " : " + c.erreurs.map(function (e) { return e.texte; }).join(", "));
+  });
+});
+var rl = V.construire(lire(cas2.lentilles_vertes[0]), "lentilles_vertes");
+verifier(rl.ingredients.some(function (i) { return /^sel/.test(i.nom) && i.quand === "fin"; }), "Lentilles : le sel doit aller à la fin");
+var rc = V.construire(lire(cas2.hache[0]), "hache");
+verifier(rc.ingredients.some(function (i) { return /haricots/.test(i.nom) && i.quand === "fin"; }), "Chili : haricots en boîte à la fin");
+verifier(V.familles("Riz au lait", lire("Riz au lait\n150 g de riz rond\n1 l de lait").ingredients).every(function (f) { return f.cle !== "riz"; }), "Le riz au lait n'est pas un riz nature");
+// Pièces sans poids : poids moyen, ou choix de taille
+verifier(V.lireLigne("1 orange").g === 200 && !V.lireLigne("1 orange").doutes.length, "1 orange : poids moyen attendu");
+var bro = V.lireLigne("1 brocoli");
+verifier(bro.doutes.length && bro.tailles && bro.tailles.length === 3, "1 brocoli : choix Petit / Moyen / Gros attendu");
 
 // Bugs corrigés le 9 décembre 2026 : plus de fausse lecture ni de question inutile
 verifier(V.lireTexte("Curry\n600 g de poulet\nPréparation\nLaisser cuire pour 20 minutes.").portions === null, "« pour 20 minutes » lu comme 20 personnes");

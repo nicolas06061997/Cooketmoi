@@ -44,14 +44,28 @@
     tranche: "Combien pèsent ces tranches ? Écris le poids en g." };
 
   // Poids moyens d'un aliment entier. Servent seulement au contrôle du remplissage, et sont toujours affichés.
+  /* Poids moyen d'une pièce, pour le contrôle du remplissage uniquement (affiché « ≈ … (poids moyen) »).
+     Valeurs des fiches nutritionnelles Aprifel (agence française des fruits et légumes frais, aprifel.com/fr/fiche-nutritionnelle/…),
+     relevées le 13 décembre 2026 ; quand la fiche donne une fourchette, on prend le milieu.
+     Sans fiche (oignon, tomate, pomme, ail, viandes, œufs, boîtes) : valeurs déjà utilisées par Cooketmoi, poids courant. */
   var PIECES = [
-    [/echalote/, 30], [/oignon/, 150], [/gousses? d'?ail|\bail\b/, 5], [/carotte/, 125], [/pommes? de terre|patate(?! douce)/, 150],
-    [/patate douce/, 300], [/tomate/, 120], [/poivron/, 150], [/courgette/, 250], [/aubergine/, 300], [/poireau/, 200],
-    [/navet/, 150], [/panais/, 150], [/branches? de celeri|celeri branche/, 40], [/champignon/, 20], [/citron/, 100],
-    [/pomme/, 150], [/poire/, 150], [/banane/, 120], [/jaunes? d'?oeuf/, 20], [/\boeufs?\b/, 60], [/saucisse/, 100],
+    [/echalote/, 25], [/oignon/, 150], [/gousses? d'?ail|\bail\b/, 5], [/carotte/, 125], [/pommes? de terre|patate(?! douce)/, 160],
+    [/tomate/, 120], [/poivron/, 190], [/courgette/, 250], [/aubergine/, 225], [/poireau/, 150],
+    [/navet/, 200], [/branches? de celeri|celeri branche/, 40], [/celeri(-| )rave/, 1000], [/champignon/, 20],
+    [/citron vert/, 100], [/citron/, 120], [/clementine|mandarine/, 50], [/pamplemousse/, 400], [/orange/, 200], [/kiwi/, 100],
+    [/avocat/, 200], [/mangue/, 400], [/banane/, 120], [/abricot/, 45], [/mirabelle/, 10], [/grenade/, 155], [/melon/, 1000],
+    [/concombre/, 450], [/fenouil/, 250], [/chou-fleur|chou fleur/, 1500], [/chou (vert|blanc|rouge|frise)|\bchou\b/, 2000],
+    [/artichaut/, 300], [/endive|chicon/, 150], [/betterave/, 125],
+    [/pomme/, 150], [/poire/, 120], [/banane/, 120], [/jaunes? d'?oeuf/, 20], [/\boeufs?\b/, 60], [/saucisse/, 100],
     [/cuisses? de poulet|cuisse/, 250], [/(blancs?|filets?|escalopes?) de (poulet|dinde)/, 150], [/piment/, 10],
     [/cubes? de bouillon|bouillon cube/, 10], [/sucre vanille/, 8], [/levure/, 11], [/steaks? hache/, 100], [/tranches? de pain d'epices|pain d'epices/, 30]
   ];
+  // Pièces de taille très variable : pas de moyenne, on demande Petit / Moyen / Gros (fourchettes Aprifel quand elles existent).
+  var TAILLES = [
+    [/pommes? de terre/, [80, 160, 320]], [/brocoli/, [300, 500, 800]], [/patate douce/, [500, 1000, 2000]],
+    [/butternut|potimarron|potiron|courge/, [800, 1200, 2000]], [/ananas/, [800, 1200, 1500]]
+  ];
+  var TAILLES_DEFAUT = [100, 200, 400];
 
   var EPICES = /\b(sel|poivre|paprika|cumin|curry|curcuma|thym|laurier|romarin|origan|herbes? de provence|muscade|cannelle|gingembre moulu|piment d'espelette|clous? de girofle|bouquet garni|ras el hanout|garam masala|coriandre moulue|cardamome|safran|quatre epices|[45] epices|cinq epices|sauge|sarriette|estragon|marjolaine|fines herbes|persil|coriandre|ciboulette|basilic|aneth|menthe|cerfeuil|vanille|piment)\b/;
   var HERBES_FRAICHES = /\b(persil|coriandre(?! moulue)|ciboulette|basilic|aneth|menthe|cerfeuil)\b/;
@@ -72,6 +86,9 @@
   // Ce qui ne désigne pas la viande principale (« bouillon de bœuf », « fond de veau »…).
   var PAS_VIANDE = /(bouillon|fond|cube|jus|graisse) (de |d')?(boeuf|veau|volaille|poulet|porc|agneau)/g;
 
+  var POISSON = /\b(cabillaud|colin|merlu|lieu|lotte|dorade|daurade|truite|bar|loup|maquereau|sole|limande|eglefin|haddock|saumon|poissons?|filets? de poisson|dos de)\b(?! fume)/;
+  var POISSON_BLANC = /\b(cabillaud|colin|merlu|lieu|lotte|eglefin|haddock|limande|sole|poisson blanc|filets? de poisson|dos de cabillaud)\b/;
+
   var FAMILLES = [
     { cle: "soupe", titre: /\b(soupe|veloute|potage|creme de (legumes|potiron|courge|carottes|champignons|poireaux))\b/ },
     { cle: "risotto", titre: /\brisotto\b/, ing: /\briz (arborio|carnaroli|vialone|a risotto)|arborio|carnaroli/ },
@@ -83,7 +100,25 @@
     { cle: "lapin", ing: /\blapin\b/, sauf: /rable|entier/ },
     { cle: "cuisses", ing: /\b(cuisses?|pilons?|hauts? de cuisses?) de (poulet|volaille)|poulet en morceaux avec os|(^|\| )poulet( \||$)/ },
     { cle: "morceaux", ing: /\b(blancs?|filets?|escalopes?|aiguillettes?) de (poulet|volaille)|poulet (en (des|morceaux|cubes))|(^|\| )poulet( \||$)/, sauf: /entier/ },
-    { cle: "dinde", ing: /\b(blancs?|filets?|escalopes?|sautes?) de dinde|dinde en (des|morceaux|cubes)/ }
+    { cle: "dinde", ing: /\b(blancs?|filets?|escalopes?|sautes?) de dinde|dinde en (des|morceaux|cubes)/ },
+    // Familles reprises des recettes de la bibliothèque (temps et sources identiques).
+    { cle: "riz", ing: /\briz (long|basmati|thai|blanc|jasmin|parfume|incollable)\b|(^|\| )(\d+ ?g )?riz( \||$)/, sauf: /complet|rond|arborio|carnaroli|risotto|au lait|sauvage|gluant/, titreSauf: /riz au lait|risotto|gateau de riz/ },
+    { cle: "lentilles_vertes", ing: /\blentilles?( vertes?| du puy| blondes?| brunes?)?\b/, sauf: /corail|roses?|rouges?/ },
+    { cle: "lentilles_corail", ing: /\blentilles? (corail|roses?|rouges?)\b/, titre: /\bdahl?\b/ },
+    { cle: "hache", ing: /\b(viande |boeuf |porc |veau )?hache|chair a saucisse/, sauf: /steak/, titre: /\bchili\b/ },
+    { cle: "poisson_sauce", ing: POISSON },
+    { cle: "poisson_vapeur", ing: POISSON_BLANC, titre: /\bpoissons? (a la )?vapeur|cabillaud vapeur|colin vapeur/ },
+    { cle: "saumon_vapeur", ing: /\bsaumon\b(?! fume)/ },
+    { cle: "puree", titre: /\bpuree\b|\bstoemp\b|ecrase de pommes/ },
+    { cle: "pdt_vapeur", ing: /\bpommes? de terre\b|\bpatates?\b(?! douce)/, titre: /pommes? de terre (vapeur|a l'eau|persillees|nature)/ },
+    { cle: "carottes", titre: /\bcarottes?\b/, sauf: null },
+    { cle: "brocoli", titre: /\bbrocolis?\b/ },
+    { cle: "ratatouille", titre: /ratatouille|legumes du soleil|piperade|tian|caponata/ },
+    { cle: "compote", titre: /\bcompotee?s?\b/ },
+    { cle: "gateau", titre: /\b(gateau|cake|quatre.quarts|marbre|savarin|brioche|banana bread|pain d'epices)\b/, titreSauf: /fondant|moelleux|coulant/ },
+    { cle: "fondant", titre: /\bfondant\b|\bbrownies?\b/ },
+    { cle: "moelleux", titre: /\b(moelleux|coulant|mi-cuit)\b/ },
+    { cle: "cremes", titre: /\bcremes? (caramel|renversees?|aux oeufs|vanille|brulees?|dessert)|\bflans?\b|\bpots? de creme/ }
   ];
 
   // ---------- Lecture d'une ligne d'ingrédient ----------
@@ -239,7 +274,13 @@
       for (var j = 0; j < PIECES.length; j++) if (PIECES[j][0].test(nom + (u === "gousse" ? " gousse d'ail" : ""))) { p = PIECES[j][1]; break; }
       if (u === "gousse" && /\bail\b/.test(nom)) p = 5;
       if (p !== null) { r.g = r.qte * p; r.estime = "≈ " + Math.round(r.g) + " g (poids moyen)"; }
-      else { r.doutes.push("Combien pèse « " + reste + " » ? Écris le poids en g pour que Cooketmoi contrôle le remplissage."); r.demandePoids = true; }
+      else {
+        var tl = null;
+        for (var k2 = 0; k2 < TAILLES.length; k2++) if (TAILLES[k2][0].test(nom)) { tl = TAILLES[k2][1]; break; }
+        r.tailles = tl || TAILLES_DEFAUT;
+        r.doutes.push("Quelle taille, " + (r.qte > 1 ? "chacun" : "à peu près") + " ? Touche Petit, Moyen ou Gros (ou écris le poids en g). Ça sert seulement à contrôler le remplissage de la cuve.");
+        r.demandePoids = true;
+      }
     }
     return finir(r);
   }
@@ -319,14 +360,17 @@
     var trouvees = [];
     FAMILLES.forEach(function (f) {
       var ok = (f.titre && f.titre.test(t)) || (f.ing && (f.ing.test(noms) || (f.cle !== "pates" && f.ing.test(t))));
+      if (ok && f.titreSauf && f.titreSauf.test(t)) ok = false;
       if (ok && f.sauf) {
         var lignesViande = noms.split(" | ").filter(function (n) { return f.ing.test(n); });
         if (lignesViande.length && lignesViande.every(function (n) { return f.sauf.test(n); })) ok = false;
         if (!lignesViande.length && f.sauf.test(t)) ok = false;
       }
-      if (ok) trouvees.push(f.cle);
+      if (ok) trouvees.push({ cle: f.cle, parTitre: !!(f.titre && f.titre.test(t)) });
     });
-    return trouvees.map(function (c) { var d = REF.familles[c]; return { cle: c, min: d.min, label: d.label, plage: d.plage, genre: d.genre }; });
+    // Le titre de la recette passe avant les ingrédients (« Cabillaud vapeur » : d'abord la vapeur).
+    trouvees.sort(function (a, b) { return (b.parTitre ? 1 : 0) - (a.parTitre ? 1 : 0); });
+    return trouvees.map(function (x) { var d = REF.familles[x.cle]; return { cle: x.cle, min: d.min, label: d.label, plage: d.plage, genre: d.genre, parTitre: x.parTitre }; });
   }
 
   // ---------- Construction de la recette Cookeo ----------
@@ -365,6 +409,7 @@
   function construire(lecture, cle) {
     var F = REF.familles[cle];
     var genre = F.genre, t = F.min;
+    if (!/^(mijote|pates|risotto|soupe)$/.test(genre)) return construireAutre(lecture, cle);
     var L = lecture.ingredients.filter(function (l) { return !l.ignore; });
     var changements = [];
     var dessus = [];
@@ -496,6 +541,200 @@
       origine: { ingredients: L.map(function (l) { return l.brut; }), etapes: lecture.etapes.slice(), date: new Date().toISOString().slice(0, 10) }
     };
     return recette;
+  }
+
+  /* ---------- Les autres familles (riz, lentilles, haché, poisson, vapeur, purée, légumes, compote, gâteaux, ramequins) ----------
+     Même principe : temps de la famille (au moins 2 sources), liquide contrôlé, tout changement listé. */
+  var CONSERVES = /\b(haricots? (rouges?|blancs?|noirs?|coco|azuki)|pois chiches|mais|flageolets?|lentilles cuites)\b.*\b(boite|conserve|egoutt|rinc)|\b(boite|conserve)s? de (haricots|pois chiches|mais|flageolets)/;
+  var BEURRE_FIN = /\b(beurre|creme|fromage|parmesan|persil|ciboulette|coriandre|basilic|aneth|citron|jus de citron|herbes? fraiches?)\b/;
+
+  function construireAutre(lecture, cle) {
+    var F = REF.familles[cle], genre = F.genre, t = F.min;
+    var L = lecture.ingredients.filter(function (l) { return !l.ignore; });
+    var changements = [], vig = [];
+    var E = function (mode, texte, d) { return { mode: mode, texte: texte, duree_min: d || 0 }; };
+    var nomsDe = function (arr) { return arr.map(function (i) { return articleDe(i.nom); }); };
+    var sommeMl = function (arr) { return arr.reduce(function (s2, i) { return s2 + (i.ml || 0); }, 0); };
+    var est = function (i, re) { return re.test(sa(i.nom)); };
+    var enMoule = genre === "gateau" || genre === "ramequins";
+    var vapeur = genre === "vapeur" || genre === "puree";
+
+    var liste_ing = L.map(function (l) {
+      var i = ing(l, l.quand);
+      // Gâteaux et crèmes : tout va dans la pâte, rien n'est ajouté après.
+      if (enMoule) { i.quand = "debut"; i.moule = true; }
+      return i;
+    });
+    var et = [];
+    var epices = liste_ing.filter(function (i) { return i.type === "epice" || i.type === "assaisonnement"; });
+    var aSel = epices.some(function (i) { return est(i, /\bsel\b/); }), aPoivre = epices.some(function (i) { return est(i, /poivre/); });
+    var autresEp = epices.filter(function (i) { return !/^(sel|poivre)\b/.test(sa(i.nom)); });
+    var gestes = (autresEp.length ? ["ajouter " + liste(nomsDe(autresEp))] : []).concat(aSel ? ["saler"] : []).concat(aPoivre ? ["poivrer"] : []);
+    var epTxt = gestes.length ? " " + cap(liste(gestes)) + "." : "";
+
+    function eauCuve(ml, pourquoi) {
+      liste_ing.push({ qte: ml / 10, unite: "cl", nom: "eau", t: ml / 10 + " cl d'eau, dans la cuve (ajoutée par Cooketmoi)", g: null, ml: ml, quand: "debut", type: "liquide", mousse: false, absorbe: false, gonfle: false, calcule: true, cuve: true });
+      changements.push("Ajouté : " + ml / 10 + " cl d'eau dans la cuve" + (pourquoi ? ", " + pourquoi : "") + ".");
+    }
+    function auMoins25() {
+      var liq = sommeMl(liste_ing.filter(function (i) { return i.type === "liquide" && i.quand === "debut" && !i.moule; }));
+      if (liq < 250) {
+        var add = Math.ceil((250 - liq) / 10) * 10;
+        liste_ing.push({ qte: add / 10, unite: "cl", nom: "eau", t: add / 10 + " cl d'eau (ajoutée par Cooketmoi)", g: null, ml: add, quand: "debut", type: "liquide", mousse: false, absorbe: false, gonfle: false, calcule: true });
+        changements.push("Ajouté : " + add / 10 + " cl d'eau, pour avoir au moins 25 cl de liquide sous pression (notice officielle).");
+      }
+    }
+    function liquideRatio(ratio, motif, nomRatio) {
+      var absorbe = liste_ing.filter(function (i) { return i.quand === "debut" && i.g && est(i, motif); });
+      var poids = absorbe.reduce(function (s2, i) { return s2 + i.g; }, 0);
+      if (!poids) return;
+      var eaux = liste_ing.filter(function (i) { return i.type === "liquide" && i.quand === "debut" && /\b(eau|bouillon)\b/.test(sa(i.nom)); });
+      var autres = sommeMl(liste_ing.filter(function (i) { return i.type === "liquide" && i.quand === "debut"; })) - sommeMl(eaux);
+      var besoin = Math.max(arr10(poids * ratio - autres), 250);
+      var avant = sommeMl(eaux);
+      if (Math.abs(avant - besoin) >= 20) {
+        var bouillon = eaux.some(function (i) { return /bouillon/.test(sa(i.nom)); });
+        liste_ing = liste_ing.filter(function (i) { return eaux.indexOf(i) < 0; });
+        liste_ing.push({ qte: besoin / 10, unite: "cl", nom: bouillon ? "bouillon" : "eau", t: besoin / 10 + " cl " + (bouillon ? "de bouillon" : "d'eau") + " (calculé par Cooketmoi)", g: null, ml: besoin, quand: "debut", type: "liquide", mousse: false, absorbe: false, gonfle: false, calcule: true });
+        changements.push((avant ? avant / 10 + " cl de liquide remplacés par " : "Ajouté : ") + besoin / 10 + " cl " + (bouillon ? "de bouillon" : "d'eau") + " : " + nomRatio + ".");
+      }
+    }
+    function versFin(filtre, raison) {
+      liste_ing.forEach(function (i) { if (i.quand === "debut" && filtre(i)) { i.quand = "fin"; changements.push("Ajouté(s) à la fin, après la cuisson : " + articleDe(i.nom) + (raison ? ". " + raison : ".")); } });
+    }
+    var finTxt = function () {
+      var fin = liste_ing.filter(function (i) { return i.quand === "fin"; });
+      return fin.length ? " Ajouter " + liste(nomsDe(fin)) + " et mélanger." : "";
+    };
+    var arom = function () { return liste_ing.filter(function (i) { return i.quand === "debut" && AROMATES.test(sa(i.nom)); }); };
+    var gras = function () { return liste_ing.filter(function (i) { return i.quand === "debut" && HUILE.test(sa(i.nom)); })[0]; };
+    function huileSiBesoin() {
+      if (!gras()) {
+        liste_ing.unshift({ qte: 1, unite: "c. à soupe", nom: "huile", t: "1 c. à soupe d'huile (ajoutée par Cooketmoi)", g: 10, ml: null, quand: "debut", type: "solide", mousse: false, absorbe: false, gonfle: false, calcule: true });
+        changements.push("Ajouté : 1 c. à soupe d'huile pour le mode Dorer, sinon le plat accroche.");
+      }
+    }
+    // Produits laitiers et jaunes d'œufs : jamais sous pression (notice : débordement ; grumeaux).
+    var laitierFin = function () { versFin(function (i) { return i.type === "creme" || FROMAGE_FIN.test(sa(i.nom)); }, "Sous pression, les produits laitiers accrochent et peuvent déborder (notice)."); };
+
+    if (genre === "riz") {
+      var autresIng = liste_ing.filter(function (i) { return !RIZ.test(sa(i.nom)) && i.type !== "liquide" && i.type !== "epice" && i.type !== "assaisonnement" && !HUILE.test(sa(i.nom)); });
+      liquideRatio(4, RIZ, "le riz cuit dans 4 fois son poids d'eau, puis on l'égoutte, comme dans la recette de riz de la bibliothèque");
+      versFin(function (i) { return HUILE.test(sa(i.nom)) || i.type === "creme"; });
+      et.push(E("Avant de fermer", "Rincer le riz dans une passoire. Verser l'eau" + (aSel ? " et le sel" : "") + " dans la cuve, puis le riz : il doit être entièrement recouvert. Mélanger une fois."));
+      et.push(E("Sous pression", "Fermer et lancer la cuisson.", t));
+      et.push(E("Finir", "Attendre qu'il ne sorte plus de vapeur avant d'ouvrir. Égoutter le riz dans une passoire." + finTxt() + " Servir aussitôt."));
+      vig.push("Sous pression, l'eau ne s'évapore pas : avec cette méthode, on égoutte toujours le riz.");
+      if (autresIng.length) vig.push("Cette méthode cuit le riz seul. " + cap(liste(nomsDe(autresIng))) + " de ta recette se préparent à part, ou s'ajoutent au riz égoutté.");
+    } else if (genre === "lentilles") {
+      var vertes = cle === "lentilles_vertes";
+      liquideRatio(vertes ? 3.3 : 2.4, /lentille/, vertes ? "les lentilles vertes cuisent dans un peu plus de 3 fois leur poids d'eau, comme dans la recette de la bibliothèque" : "les lentilles corail boivent environ 2,4 fois leur poids de liquide, comme dans le dahl de la bibliothèque");
+      if (vertes) versFin(function (i) { return /\bsel\b/.test(sa(i.nom)); }, "Le sel durcit la peau des lentilles : on sale après la cuisson.");
+      laitierFin();
+      var a = arom();
+      if (a.length) { huileSiBesoin(); et.push(E("Dorer", "Faire revenir " + liste(nomsDe(a)) + " dans " + articleDe(gras().nom) + ".", 4)); }
+      var tom = liste_ing.filter(function (i) { return i.quand === "debut" && TOMATES_DESSUS.test(sa(i.nom)) && i.type === "solide"; });
+      var reste = liste_ing.filter(function (i) { return i.quand === "debut" && a.indexOf(i) < 0 && tom.indexOf(i) < 0 && !HUILE.test(sa(i.nom)) && i.type !== "epice" && i.type !== "assaisonnement"; });
+      et.push(E("Avant de fermer", "Rincer les lentilles. Mettre " + liste(nomsDe(reste)) + " dans la cuve." + (vertes ? "" : epTxt) + " Bien mélanger en grattant le fond." + (tom.length ? " Verser " + liste(nomsDe(tom)) + " par-dessus, sans mélanger." : "")));
+      et.push(E("Sous pression", "Fermer et lancer la cuisson.", t));
+      et.push(E("Finir", "Attendre qu'il ne sorte plus de vapeur avant d'ouvrir." + (vertes ? " Égoutter si besoin." : "") + finTxt() + " Goûter et rectifier l'assaisonnement."));
+      if (tom.length) changements.push("Les tomates sont posées sur le dessus, sans mélanger, pour qu'elles n'accrochent pas au fond (erreur 24).");
+    } else if (genre === "hache" || genre === "legumes_sauce") {
+      huileSiBesoin();
+      if (genre === "hache") versFin(function (i) { return CONSERVES.test(sa(i.t)) || CONSERVES.test(sa(i.nom)); }, "Les haricots en boîte sont déjà cuits : ajoutés après la pression, ils restent entiers.");
+      laitierFin();
+      var viande = liste_ing.filter(function (i) { return i.quand === "debut" && /hache|chair a saucisse/.test(sa(i.nom)); });
+      var a2 = arom(), tom2 = liste_ing.filter(function (i) { return i.quand === "debut" && TOMATES_DESSUS.test(sa(i.nom)) && i.type === "solide"; });
+      auMoins25();
+      var liq2 = liste_ing.filter(function (i) { return i.quand === "debut" && i.type === "liquide"; });
+      var reste2 = liste_ing.filter(function (i) { return i.quand === "debut" && viande.indexOf(i) < 0 && a2.indexOf(i) < 0 && tom2.indexOf(i) < 0 && liq2.indexOf(i) < 0 && !HUILE.test(sa(i.nom)) && i.type !== "epice" && i.type !== "assaisonnement"; });
+      if (viande.length) et.push(E("Dorer", "Faire revenir " + liste(nomsDe(viande.concat(a2))) + " dans " + articleDe(gras().nom) + ", en émiettant la viande, jusqu'à ce qu'elle ne soit plus rose.", 6));
+      else et.push(E("Dorer", "Faire revenir " + liste(nomsDe(a2.length ? a2 : reste2.slice(0, 2))) + " dans " + articleDe(gras().nom) + ".", 5));
+      et.push(E("Avant de fermer", "Verser " + liste(nomsDe(liq2)) + " et gratter le fond." + (reste2.length && (viande.length || a2.length) ? " Ajouter " + liste(nomsDe(reste2)) + "." : "") + epTxt + (tom2.length ? " Verser " + liste(nomsDe(tom2)) + " par-dessus, sans mélanger." : "")));
+      et.push(E("Sous pression", "Fermer et lancer la cuisson.", t));
+      et.push(E(genre === "legumes_sauce" ? "Dorer" : "Finir", "Attendre qu'il ne sorte plus de vapeur avant d'ouvrir." + finTxt() + (genre === "legumes_sauce" ? " Laisser réduire couvercle ouvert, en remuant doucement, jusqu'à ce que le jus nappe les légumes." : " Laisser mijoter quelques minutes couvercle ouvert si la sauce est trop liquide.") + " Goûter et rectifier l'assaisonnement.", genre === "legumes_sauce" ? 10 : 0));
+      if (tom2.length) changements.push("Les tomates sont posées sur le dessus, sans mélanger, pour qu'elles n'accrochent pas au fond (erreur 24).");
+      if (genre === "legumes_sauce") vig.push("Sous pression, les légumes rendent beaucoup d'eau : c'est la réduction finale qui fait la différence.");
+    } else if (genre === "poisson_sauce") {
+      laitierFin();
+      var poisson = liste_ing.filter(function (i) { return i.quand === "debut" && POISSON.test(sa(i.nom)); });
+      var a3 = arom();
+      auMoins25();
+      var liq3 = liste_ing.filter(function (i) { return i.quand === "debut" && i.type === "liquide"; });
+      var reste3 = liste_ing.filter(function (i) { return i.quand === "debut" && poisson.indexOf(i) < 0 && a3.indexOf(i) < 0 && liq3.indexOf(i) < 0 && !HUILE.test(sa(i.nom)) && i.type !== "epice" && i.type !== "assaisonnement"; });
+      if (a3.length) { huileSiBesoin(); et.push(E("Dorer", "Faire revenir " + liste(nomsDe(a3)) + " dans " + articleDe(gras().nom) + ".", 4)); }
+      et.push(E("Avant de fermer", "Verser " + liste(nomsDe(liq3)) + " et gratter le fond." + (reste3.length ? " Ajouter " + liste(nomsDe(reste3)) + "." : "") + " Poser " + liste(nomsDe(poisson)) + " sur la sauce, sans mélanger." + epTxt));
+      et.push(E("Sous pression", "Fermer et lancer la cuisson du poisson.", t));
+      et.push(E("Finir", "Attendre qu'il ne sorte plus de vapeur avant d'ouvrir. Retirer délicatement le poisson." + finTxt() + " Servir le poisson nappé de sauce."));
+      vig.push("Le poisson est cuit quand sa chair se sépare en lamelles nacrées.");
+    } else if (vapeur) {
+      // Panier vapeur : l'eau va dans la cuve, les aliments dans le panier ; le reste (beurre, sauce, herbes, lait) après.
+      var dansPanier = liste_ing.filter(function (i) { return i.quand === "debut" && i.type === "solide" && !HUILE.test(sa(i.nom)) && !BEURRE_FIN.test(sa(i.nom)) && !AROMATES.test(sa(i.nom)); });
+      versFin(function (i) { return dansPanier.indexOf(i) < 0 && i.type !== "epice" && i.type !== "assaisonnement" && !(i.type === "liquide" && /^eau\b/.test(sa(i.nom))); });
+      var eauDebut = sommeMl(liste_ing.filter(function (i) { return i.quand === "debut" && i.type === "liquide"; }));
+      if (eauDebut < 250) eauCuve(Math.ceil((250 - eauDebut) / 10) * 10, "pour la vapeur : la notice demande au moins 25 cl");
+      et.push(E("Avant de fermer", "Verser l'eau dans la cuve. Mettre " + liste(nomsDe(dansPanier)) + " dans le panier vapeur, sans boucher tous les trous" + (aSel ? ", saler" : "") + (aPoivre ? ", poivrer" : "") + ", puis poser le panier dans la cuve."));
+      et.push(E("Vapeur", "Fermer et lancer la cuisson vapeur.", t));
+      var fin4 = liste_ing.filter(function (i) { return i.quand === "fin"; });
+      if (genre === "puree") et.push(E("Dorer", "Attendre qu'il ne sorte plus de vapeur avant d'ouvrir. Sortir le panier et vider la cuve." + (fin4.length ? " Y chauffer " + liste(nomsDe(fin4)) + " sans faire bouillir," : "") + " ajouter les pommes de terre et écraser au presse-purée (pas au mixeur : la purée deviendrait collante). Goûter et rectifier l'assaisonnement.", 2));
+      else if (fin4.length) et.push(E("Dorer", "Attendre qu'il ne sorte plus de vapeur avant d'ouvrir. Sortir le panier et vider la cuve. Y faire chauffer " + liste(nomsDe(fin4)) + " 1 à 2 min, puis napper ou mélanger.", 2));
+      else et.push(E("Finir", "Attendre qu'il ne sorte plus de vapeur avant d'ouvrir. Vérifier la cuisson avec la pointe d'un couteau."));
+      vig.push("Laisser de l'espace entre les morceaux dans le panier : la vapeur doit circuler.");
+      if (/poisson|saumon/.test(cle)) vig.push("Si ton modèle propose une cuisson douce pour le poisson, choisis-la.");
+    } else if (genre === "legumes") {
+      laitierFin();
+      auMoins25();
+      var tout = liste_ing.filter(function (i) { return i.quand === "debut"; });
+      et.push(E("Avant de fermer", "Mettre " + liste(nomsDe(tout.filter(function (i) { return i.type !== "epice" && i.type !== "assaisonnement"; }))) + " dans la cuve." + epTxt + " Mélanger."));
+      et.push(E("Sous pression", "Fermer et lancer la cuisson.", t));
+      et.push(E("Dorer", "Attendre qu'il ne sorte plus de vapeur avant d'ouvrir. Laisser le liquide s'évaporer couvercle ouvert, en remuant." + finTxt(), 6));
+    } else if (genre === "compote") {
+      auMoins25();
+      var fruits = liste_ing.filter(function (i) { return i.quand === "debut" && i.type === "solide" && !/sucre|cassonade|miel|vanill|cannelle/.test(sa(i.nom)); });
+      var poidsFruits = fruits.reduce(function (s2, i) { return s2 + (i.g || 0); }, 0);
+      et.push(E("Avant de fermer", "Verser l'eau" + (liste_ing.some(function (i) { return /sucre|cassonade|miel/.test(sa(i.nom)); }) ? " et le sucre" : "") + " au fond de la cuve, puis ajouter " + liste(nomsDe(fruits)) + "." + (autresEp.length ? " Ajouter " + liste(nomsDe(autresEp)) + "." : "")));
+      et.push(E("Sous pression", "Fermer et lancer la cuisson.", t));
+      et.push(E("Finir", "Attendre qu'il ne sorte plus de vapeur avant d'ouvrir. Écraser au presse-purée ou mixer. Trop liquide : 5 min en mode Dorer, en remuant." + finTxt()));
+      vig.push("Les fruits moussent : ne pas dépasser 1,5 kg de fruits dans un Cookeo 6 L (du jus peut sortir par la valve).");
+      if (poidsFruits > 1500) vig.unshift("⚠ " + Math.round(poidsFruits / 100) / 10 + " kg de fruits : c'est plus que les 1,5 kg de la recette vérifiée. Réduis le nombre de personnes.");
+    } else if (enMoule) {
+      var pate = liste_ing.filter(function (i) { return i.moule; });
+      var poidsPate = pate.reduce(function (s2, i) { return s2 + (i.g || i.ml || 0); }, 0);
+      eauCuve(250, "sous le panier : la notice demande au moins 25 cl");
+      if (genre === "gateau") {
+        et.push(E("Préparer", "Préparer la pâte comme dans ta recette (étapes d'origine en bas de la page), sans allumer le four. Beurrer un moule de 18 cm de diamètre au plus (il doit entrer dans le panier), le remplir à moitié au plus et le couvrir d'une feuille d'aluminium."));
+        et.push(E("Avant de fermer", "Verser l'eau dans la cuve, poser le moule dans le panier vapeur et placer le panier dans la cuve."));
+        et.push(E("Sous pression", "Fermer et lancer la cuisson.", t));
+        et.push(E("Finir", "Attendre qu'il ne sorte plus de vapeur avant d'ouvrir. Retirer l'aluminium : la lame d'un couteau doit ressortir " + (cle === "fondant" ? "à peine humide ; centre encore liquide : 3 min de plus." : "sèche ; sinon, 5 min de plus.") + " Laisser tiédir avant de démouler."));
+        vig.push("Moule de 18 cm au plus, rempli à moitié au plus : le gâteau gonfle.");
+        vig.push("Le gâteau ne dore pas à la vapeur : c'est normal.");
+        changements.push("Le four est remplacé par une cuisson sous pression, dans un moule de 18 cm couvert, posé dans le panier vapeur.");
+      } else {
+        var n = lecture.portions || 4;
+        et.push(E("Préparer", "Préparer la préparation comme dans ta recette (étapes d'origine en bas de la page), sans allumer le four. La répartir dans " + n + " ramequins" + (cle === "moelleux" ? " beurrés" : "") + ", remplis aux trois quarts au plus, et couvrir chacun d'une feuille d'aluminium (la vapeur ne doit pas tomber dedans)."));
+        et.push(E("Avant de fermer", "Verser l'eau dans la cuve et poser les ramequins dans le panier vapeur. S'ils ne tiennent pas tous, cuire en deux fois."));
+        et.push(E("Sous pression", "Fermer et lancer la cuisson." + (cle === "moelleux" ? " En basse pression si ton modèle la propose." : ""), t));
+        et.push(E("Finir", "Attendre qu'il ne sorte plus de vapeur avant d'ouvrir. " + (cle === "cremes" ? "Les crèmes doivent être prises mais trembler au centre. Laisser refroidir, puis 2 h au réfrigérateur." : "Servir tiède : le cœur reste coulant.")));
+        changements.push("Le four ou le bain-marie est remplacé par une cuisson sous pression, en ramequins couverts posés dans le panier vapeur.");
+      }
+      if (poidsPate > 900 && genre === "gateau") vig.unshift("⚠ Environ " + Math.round(poidsPate / 10) * 10 + " g de pâte : un moule de 18 cm en contient environ 800 g à moitié rempli. Le contrôle propose le bon nombre de personnes.");
+    }
+
+    vig.unshift("Temps retenu pour " + F.label + " : " + t + " min ; les recettes Cookeo consultées vont de " + F.plage + ". " + F.test);
+    vig.push("Recette convertie par Cooketmoi à partir de ta recette : compare avec l'originale (en bas de la page) avant de cuisiner. Elle reste « à tester » tant que vous ne l'avez pas réussie.");
+    if (liste_ing.some(function (i) { return i.estime; })) vig.push("Certains poids sont des poids moyens (marqués ≈) : ils servent seulement à contrôler le remplissage de la cuve.");
+    var sources = F.sources.slice();
+    if (liste_ing.some(function (i) { return i.mousse || i.type === "creme"; }) || vapeur) REF.extra.notice.forEach(function (x) { sources.push(x); });
+    var modeP = et.some(function (e) { return e.mode === "Vapeur"; });
+    return {
+      id: idDe(lecture.texte || lecture.titre + liste_ing.map(function (i) { return i.t; }).join("|")),
+      nom: lecture.titre, categorie: "Mes recettes", serie: 0, resume: null, portions: lecture.portions,
+      modele_reference: "Cookeo 6 L", preparation_min: 20, pression_min: modeP ? 0 : t, vapeur_min: modeP ? t : 0, statut: "a_tester",
+      moule_max_g: genre === "gateau" ? 800 : null,
+      ingredients: liste_ing, etapes: et, vigilance: vig, controles: [], sources: sources,
+      perso: true, famille: cle, changements: dedoublonner(changements),
+      origine: { ingredients: L.map(function (l) { return l.brut; }), etapes: lecture.etapes.slice(), date: new Date().toISOString().slice(0, 10) }
+    };
   }
 
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }

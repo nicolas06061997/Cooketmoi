@@ -196,3 +196,7 @@ dl.reglage-det dd{margin:0;color:var(--encre)}
 .decoupe>li>b{display:block;margin-bottom:2px}
 .decoupe ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px;line-height:1.45}
 .decoupe-cuisine summary{font-weight:700;cursor:pointer;margin-bottom:8px}
+.a-remplir{border:2px solid var(--ko);background:var(--kofond)}
+.a-remplir .etiquette{color:var(--kotexte);font-weight:700}
+.clignote{animation:clignote .8s ease 2}
+@keyframes clignote{50%{box-shadow:0 0 0 4px var(--rouge)}}
